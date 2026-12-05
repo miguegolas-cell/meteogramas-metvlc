@@ -43,7 +43,7 @@ const CONFIG = {
       maxDias: 10,
       probPrecipitacion: true,
       variablesAvanzadas: ['lifted_index', 'convective_inhibition', 'boundary_layer_height'],
-      ayuda: 'Comparativa simultánea GFS–ECMWF: colores por nivel y trazos por modelo. Resumen, precipitación, DPV y dirección: GFS como referencia; la inestabilidad conserva AROME.'
+      ayuda: 'Comparativa GFS y ECMWF IFS 0,25° (~25 km): colores por nivel y trazos por modelo. Resumen, precipitación, DPV y dirección: GFS como referencia; la inestabilidad conserva AROME.'
     },
     meteofrance_seamless: {
       id: 'meteofrance_seamless',
