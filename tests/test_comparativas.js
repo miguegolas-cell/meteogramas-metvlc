@@ -27,7 +27,7 @@ const nombres = [
   'temperature_2m', 'temperature_850hPa', 'temperature_500hPa',
   'relative_humidity_2m', 'relative_humidity_700hPa', 'wind_speed_10m', 'wind_gusts_10m'
 ];
-const descModelos = ['ncep_gfs_seamless', 'ecmwf_ifs'];
+const descModelos = ['ncep_gfs_seamless', 'ecmwf_ifs025'];
 const llamadas = [];
 const grafos = {};
 const elementos = {};
@@ -63,7 +63,7 @@ const context = {
     assert.equal(target.searchParams.get('hourly'), nombres.join(','));
     llamadas.push(target.toString());
     const n = model === 'ncep_gfs_seamless' ? 1 : 2;
-    const h = {time: model === 'ecmwf_ifs' ? [...tiempos].reverse() : tiempos};
+    const h = {time: model === 'ecmwf_ifs025' ? [...tiempos].reverse() : tiempos};
     for (const key of nombres) h[key] = [10*n, 11*n];
     return {ok:true,json:async()=>({hourly:h})};
   }
