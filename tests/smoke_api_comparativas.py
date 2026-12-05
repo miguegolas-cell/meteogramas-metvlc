@@ -29,7 +29,7 @@ def get(endpoint, model, hours, extra=None):
         "latitude": "39.4699",
         "longitude": "-0.3763",
         "models": model,
-        "forecast_days": "2" if model.startswith("meteofrance_arome") else "1",
+        "forecast_days": "2" if model.startswith("meteofrance_arome") else "10",
         "timezone": "Europe/Madrid",
         "wind_speed_unit": "kmh",
         "hourly": hours,
@@ -61,6 +61,10 @@ def check(name, data, variables):
             f"{name}: campo no presente {variable}"
         )
         assert any(v is not None for v in x), f"{name}: campo vacío {variable}"
+    if not name.startswith("meteofrance"):
+        assert len(h["time"]) >= 168, f"{name}: horizonte global insuficiente"
+        for upper in ("temperature_850hPa", "temperature_500hPa", "relative_humidity_700hPa"):
+            assert any(v is not None for v in h[upper][-24:]), f"{name}: falta {upper} al final"
     print(f"{name}: OK {len(h['time'])} horas, {len(variables.split(','))} variables")
 
 
