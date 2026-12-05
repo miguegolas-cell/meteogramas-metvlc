@@ -1,3 +1,16 @@
+# Meteogramas MetVlc · v6.9.1
+
+## Visibilidad de series, lluvia comparativa y DPV AROME
+
+- En **Globales (GFS + ECMWF)**: de las 6 líneas de temperatura se muestran por defecto solo las dos de **850 hPa**. Las de 2 m y 500 hPa están disponibles en la leyenda, inicialmente desmarcadas.
+- En humedad, se muestran por defecto las dos líneas de **HR a 2 m**; las de 700 hPa permanecen inicialmente desmarcadas. El mismo criterio se aplica cuando se selecciona AROME (una sola línea visible por variable inicial).
+- La **precipitación horaria** también es comparativa, con barras GFS y ECMWF agrupadas para cada hora; en el modo AROME se muestra solo su precipitación. No se inventan datos si falta alguna de las fuentes.
+- El **DPV** se calcula exclusivamente desde la temperatura y la humedad relativa a 2 m del modelo **AROME France 2,5 km**, mediante la expresión de presión de vapor de saturación, en kPa. Tanto el gráfico como la tarjeta de resumen, el informe, la tabla diaria y la tabla nocturna utilizan este DPV; **no** el de GFS o ECMWF. Se recorta el gráfico a las horas de AROME disponibles (máximo 48 h) aunque el período global seleccionado sea más largo. No se rellenan valores posteriores, ni se convierten datos vacíos en ceros.
+- Observaciones meteorológicas de estaciones y otras gráficas siguen usando sus fuentes propias. **No se alteran** CAPE, CIN, LI, PBL, Skew-T, hodógrafa, vegetación o códigos FFMC/DMC/DC.
+- La comparativa global sigue usando GFS y ECMWF IFS 0,25° (~25 km) para niveles de presión. Las leyendas permiten activar cualquiera de las series ocultas.
+
+## Historial
+
 # Meteogramas MetVlc · v6.9.0
 
 ## Selector simplificado y comparación meteorológica
