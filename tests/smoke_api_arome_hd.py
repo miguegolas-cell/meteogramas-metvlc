@@ -10,7 +10,7 @@ MODEL = "meteofrance_arome_france_hd"
 URL = "https://api.open-meteo.com/v1/meteofrance"
 HOURLY = ("temperature_2m,relative_humidity_2m,dew_point_2m,"
           "vapour_pressure_deficit,precipitation,wind_speed_10m,"
-          "wind_direction_10m,wind_gusts_10m")
+          "wind_direction_10m,wind_gusts_10m,cape")
 DAILY = ("temperature_2m_max,temperature_2m_min,relative_humidity_2m_max,"
          "relative_humidity_2m_min,precipitation_sum,wind_gusts_10m_max,"
          "wind_direction_10m_dominant,vapour_pressure_deficit_max,sunrise,sunset")
