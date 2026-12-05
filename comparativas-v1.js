@@ -154,16 +154,18 @@ window.MetVlcComparador = (() => {
         ...opcionesComunes(etiquetas.length),
         plugins: {
           ...opcionesComunes().plugins,
-          ...(grupo === 'temperatura' ? {
-            bandasOperativas: {
-              soloSiVariable: 'temperature_850hPa',
-              bandas: [
-                { desde: UMBRALES_850[0], hasta: UMBRALES_850[1], etiqueta: 'T850 · 20–24 °C', color: 'rgba(242,192,60,.13)' },
-                { desde: UMBRALES_850[1], hasta: UMBRALES_850[2], etiqueta: 'T850 · 24–28 °C', color: 'rgba(231,138,51,.16)' },
-                { desde: UMBRALES_850[2], hasta: 55, etiqueta: 'T850 ≥ 28 °C', color: 'rgba(219,81,69,.15)' }
-              ]
-            }
-          } : {}),
+          ...(window.MetVlcUmbrales
+            ? { bandasOperativas: window.MetVlcUmbrales.configuracion(grupo) }
+            : (grupo === 'temperatura' ? {
+              bandasOperativas: {
+                soloSiVariable: 'temperature_850hPa',
+                bandas: [
+                  { desde: UMBRALES_850[0], hasta: UMBRALES_850[1], etiqueta: 'T850 · 20–24 °C', color: 'rgba(242,192,60,.13)' },
+                  { desde: UMBRALES_850[1], hasta: UMBRALES_850[2], etiqueta: 'T850 · 24–28 °C', color: 'rgba(231,138,51,.16)' },
+                  { desde: UMBRALES_850[2], hasta: 55, etiqueta: 'T850 ≥ 28 °C', color: 'rgba(219,81,69,.15)' }
+                ]
+              }
+            } : {})),
           tooltip: {
             ...opcionesComunes().plugins.tooltip,
             callbacks: {
@@ -251,6 +253,8 @@ window.MetVlcComparador = (() => {
       ['wind_gusts_10m', 'Rachas 10 m']
     ], 'Viento (km/h)', { beginAtZero: true }));
     crearGrafico('precipitacion', 'graficoPrecipitacion', graficoPrecipitacion(etiquetas));
+    window.MetVlcUmbrales?.actualizarLluvia(datos);
+    window.MetVlcUmbrales?.actualizarAvisos(datos);
 
     const esGlobal = estado.modelo === 'ncep_gfs_seamless';
     const comp = estado.comparacion || {};
