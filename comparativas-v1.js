@@ -1,4 +1,4 @@
-/* MetVlc 6.9.5 · Comparativa GFS/ECMWF/ICON-EU, AROME 2,5 km y AROME HD.
+/* MetVlc 6.9.6 · AROME HD con CAPE propio, sin niveles 2,5 ni índices derivados.
  * La inestabilidad (CAPE nativo AROME, CIN/LI perfil AROME, PBL) sigue
  * gestionada por app-v684.js y NO se altera aquí.
  */
@@ -132,9 +132,8 @@ window.MetVlcComparador = (() => {
 
   function nombreFuenteArome(variable) {
     if (estado.modelo !== CONFIG.modeloAromeHd) return 'AROME 2,5 km';
-    // HD solo aporta campos de superficie: niveles superiores, AROME 2,5 km.
-    return ['temperature_850hPa', 'temperature_500hPa', 'relative_humidity_700hPa']
-      .includes(variable) ? 'AROME 2,5 km' : 'AROME HD 1,3 km';
+    // Con HD seleccionado NO hay mezcla de niveles de presión con AROME 2,5 km.
+    return 'AROME HD 1,3 km';
   }
 
   function lineaComparativa(nombre, valores, variable, modelo) {
@@ -287,7 +286,7 @@ window.MetVlcComparador = (() => {
         + ' e ICON-EU ≈6,5 km (punteada, máximo 5 días). '
         + (comparados.length ? 'Modelos disponibles: ' + comparados.join(' y ') + '.' : 'Ningún modelo comparativo disponible.')
       : (estado.modelo === CONFIG.modeloAromeHd
-        ? 'AROME HD 1,3 km (malla API ~1,5 km): temperatura, humedad, viento, rachas y lluvia de superficie. T850/T500/HR700, CAPE/CIN/LI y perfil: AROME 2,5 km. Horizonte de 48 horas.'
+        ? 'AROME HD 1,3 km (malla API ~1,5 km): superficie, CAPE y DPV propios. T850/T500/HR700, CIN/LI y perfil termodinámico: sin datos HD publicados. No se utilizan campos AROME 2,5 km. Horizonte 48 horas.'
         : 'AROME France 2,5 km: series de superficie y niveles de presión. Horizonte máximo de 48 horas.');
     if (comp.errores?.length) aviso += ' Incidencias: ' + comp.errores.join(' | ');
     if (esGlobal && !comp.gfs) aviso += ' Las curvas de GFS no se sustituyen por otro modelo.';
@@ -338,7 +337,7 @@ window.MetVlcComparador = (() => {
       notaTemp.textContent = esGlobal
         ? 'T 2 m, 850 hPa y 500 hPa: mismo nivel, color; GFS continuo, ECMWF discontinuo e ICON-EU punteado (hasta 5 días). Si falta un nivel no se inventa el valor.'
         : estado.modelo === CONFIG.modeloAromeHd
-          ? 'T2m: AROME HD 1,3 km, visible por defecto. T850/T500: AROME 2,5 km (perfil complementario); actívalas desde la leyenda. No se usa la temperatura de apoyo GFS.'
+          ? 'T2m: AROME HD 1,3 km visible por defecto. T850/T500: sin datos isobáricos HD disponibles. No se usan niveles de AROME 2,5 km ni GFS.'
           : 'Temperaturas AROME a 2 m, 850 y 500 hPa. No se usa la temperatura a 850 hPa de apoyo GFS en este gráfico.';
     }
     const notaDireccion = document.getElementById('notaDireccionModelo');
