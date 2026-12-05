@@ -267,7 +267,10 @@ window.MetVlcComparador = (() => {
     // El panel informa de los máximos previstos sin afirmar procedencia sahariana.
     const notaMasa = document.getElementById('notaMasa850');
     if (notaMasa) {
-      const maxima = modelos.map(([nombre, series]) => {
+      const modelosTemperatura = esGlobal
+        ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf]]
+        : [['AROME', comp.arome]];
+      const maxima = modelosTemperatura.map(([nombre, series]) => {
         const serie = series?.temperature_850hPa;
         if (!datosValidos(serie)) return nombre + ': sin datos';
         const valores = serie.filter(v => v != null && Number.isFinite(Number(v))).map(Number);
