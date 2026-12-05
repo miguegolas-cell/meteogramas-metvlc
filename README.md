@@ -1,3 +1,20 @@
+# Meteogramas MetVlc · v6.9.0
+
+## Selector simplificado y comparación meteorológica
+
+- **Modelos globales GFS + ECMWF** (modo predeterminado): dos fuentes distintas, en el mismo gráfico y alineadas por hora. GFS se dibuja continuo y ECMWF discontinuo; el color identifica variable o nivel.
+- Temperatura: **2 m, 850 hPa y 500 hPa** (6 curvas cuando están disponibles).
+- Humedad relativa: **2 m y 700 hPa** (4 curvas).
+- Viento: **10 m y rachas** (4 curvas).
+- Datos GFS: NOAA GFS seamless. Datos ECMWF: **IFS 0,25° (aprox. 25 km)**, porque se comprobó que la salida `ecmwf_ifs` de 9 km devolvía `null` en los niveles de presión requeridos (5/12/2026). Los valores no se extrapolan ni se sustituyen con GFS.
+- **AROME France 2,5 km** como segunda y única opción del selector (48 horas máximo), sin prolongación mediante ARPEGE. Las curvas de presión se toman de su propio perfil.
+- El resumen operativo, la precipitación, el DPV y la dirección del viento usan GFS como referencia en modo global; AROME en su modo.
+- **Inestabilidad intacta**: CAPE nativo AROME, CIN y LI calculados con el perfil AROME, PBL y gráficos Skew-T/hodógrafa conservados. No se recalculan a partir de las dos curvas globales.
+- Se preservan las tarjetas de vegetación y combustibles, y las observaciones AEMET/SiAR.
+- Pruebas automáticas de respuesta horaria de los modelos y de estructura/leyendas de Chart.js.
+
+## Historial
+
 # Meteogramas MetVlc · v6.8.4
 
 Cambios principales:
