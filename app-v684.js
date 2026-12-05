@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION_METVLC = '6.9.5';
+const VERSION_METVLC = '6.9.6';
 
 const CONFIG = {
   puntoInicial: { lat: 39.4699, lon: -0.3763, nombre: 'València' },
@@ -62,7 +62,7 @@ const CONFIG = {
       maxDias: 2,
       probPrecipitacion: false,
       variablesAvanzadas: [],
-      ayuda: 'AROME HD de Météo-France hasta 48 horas: T/HR a 2 m, viento, rachas, precipitación y DPV propios de HD. T850/T500/HR700, CAPE/CIN/LI y perfil vertical: AROME 2,5 km, indicado por separado.'
+      ayuda: 'AROME HD a 0,01° durante 48 horas: superficie, DPV y CAPE nativos del HD. CIN, LI y perfil isobárico no disponibles en la distribución pública HD; no se sustituyen con AROME 2,5 km.'
     }
   }
 };
@@ -435,12 +435,13 @@ async function consultarPrediccion(lat, lon, nombre) {
     estado.punto = { lat, lon, nombre };
     estado.datos = datos;
 
+    const esAromeHd = modelo.id === CONFIG.modeloAromeHd;
     const perfilPrincipalEsArome = obtenerConfiguracionPerfil(modelo).id === 'arome';
     const consultas = await Promise.allSettled([
-      consultarVariablesAvanzadas(lat, lon, dias, modelo, datos.hourly.time),
-      consultarApoyoGfs(lat, lon, dias, datos.hourly.time),
-      consultarPerfilSegunModelo(lat, lon, dias, modelo),
-      perfilPrincipalEsArome
+      esAromeHd ? Promise.resolve({}) : consultarVariablesAvanzadas(lat, lon, dias, modelo, datos.hourly.time),
+      esAromeHd ? Promise.resolve({}) : consultarApoyoGfs(lat, lon, dias, datos.hourly.time),
+      esAromeHd ? Promise.resolve(null) : consultarPerfilSegunModelo(lat, lon, dias, modelo),
+      perfilPrincipalEsArome || esAromeHd
         ? Promise.resolve(null)
         : consultarPerfilArome(lat, lon, Math.min(2, dias)),
       modelo.id === 'ncep_gfs_seamless'
@@ -458,25 +459,21 @@ async function consultarPrediccion(lat, lon, nombre) {
 
     combinarDatosAvanzados(datos, datosAvanzados);
     normalizarDatosOpcionales(datos);
-    aplicarApoyoGfs(datos, apoyoGfs, modelo);
-    if (modelo.id === CONFIG.modeloAromeHd) {
-      // Para la opción HD, T850 de apoyo SIEMPRE viene del perfil AROME 2,5 km,
-      // nunca se presenta la T850 del GFS como si fuera de AROME.
-      const serie850 = window.MetVlcComparador.serieAlineada(
-        perfilAromeInestabilidad?.hourly, 'temperature_850hPa', datos.hourly.time);
-      datos.hourly.temperature_850hPa = serie850;
-      estado.fuentesVariables.temperature_850hPa = serieTieneDatos(serie850)
-        ? 'AROME France 2,5 km (perfil)' : 'AROME 2,5 km no disponible';
-    }
-    if (modelo.id === CONFIG.modeloAromeHd &&
-        perfilAromeInestabilidad?.elevation != null &&
-        Number.isFinite(Number(perfilAromeInestabilidad.elevation))) {
-      // Los diagnósticos verticales se calculan con la elevación de la malla
-      // AROME 2,5 km, no con la elevación de superficie HD, que puede diferir.
-      aplicarIndicesInestabilidadArome(
-        { ...datos, elevation: Number(perfilAromeInestabilidad.elevation) },
-        perfilAromeInestabilidad);
+    if (esAromeHd) {
+      // CAPE sí es nativo de AROME HD 0,01°. SIN niveles isobáricos publicados.
+      // Evitar mezclas silenciosas con GFS o AROME 2,5 km en todas las alturas.
+      const vacio = Array(datos.hourly.time.length).fill(null);
+      datos.hourly.temperature_850hPa = [...vacio];
+      datos.hourly.temperature_500hPa = [...vacio];
+      datos.hourly.relative_humidity_700hPa = [...vacio];
+      datos.hourly.boundary_layer_height = [...vacio];
+      for (const campo of ['temperature_850hPa', 'temperature_500hPa',
+        'relative_humidity_700hPa', 'boundary_layer_height']) {
+        estado.fuentesVariables[campo] = 'AROME HD · no publicado';
+      }
+      aplicarIndicesInestabilidadHd(datos);
     } else {
+      aplicarApoyoGfs(datos, apoyoGfs, modelo);
       aplicarIndicesInestabilidadArome(datos, perfilAromeInestabilidad);
     }
     // La opción HD calcula el DPV con sus PROPIAS T2m y HR2m, hora a hora.
@@ -534,9 +531,7 @@ function construirUrlForecast(lat, lon, dias, modelo) {
     'precipitation', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'cape'
   ];
   if (modelo.probPrecipitacion) hourly.splice(5, 0, 'precipitation_probability');
-  // HD ofrece campos de superficie, no CAPE ni niveles de presión. El CAPE
-  // provendrá del perfil independiente de AROME 2,5 km.
-  if (esHd) hourly.splice(hourly.indexOf('cape'), 1);
+  // AROME HD publica CAPE nativo; no necesita un perfil 2,5 km.
 
   const daily = [
     'temperature_2m_max', 'temperature_2m_min', 'relative_humidity_2m_max',
@@ -668,17 +663,24 @@ async function solicitarGfsVariables(lat, lon, dias, variables, tiemposBase = nu
 }
 
 function obtenerConfiguracionPerfil(modelo = obtenerModeloSeleccionado()) {
-  if (modelo?.id === 'meteofrance_seamless' ||
-      modelo?.id === CONFIG.modeloAromeHd) {
+  if (modelo?.id === CONFIG.modeloAromeHd) {
+    return {
+      id: 'arome_hd',
+      nombre: 'AROME HD 1,3 km · perfil isobárico no distribuido',
+      corto: 'AROME HD',
+      niveles: [],
+      maxDias: 2,
+      motivo: 'sin perfil termodinámico HD público; no se utiliza AROME 2,5 km'
+    };
+  }
+  if (modelo?.id === 'meteofrance_seamless') {
     return {
       id: 'arome',
       nombre: 'Météo-France AROME France 2,5 km',
       corto: 'AROME',
       niveles: CONFIG.nivelesPerfilArome,
       maxDias: 2,
-      motivo: modelo.id === CONFIG.modeloAromeHd
-        ? 'perfil complementario de AROME 2,5 km; superficie HD 1,3 km'
-        : 'seleccionado junto a AROME 2,5 km'
+      motivo: 'seleccionado junto a AROME 2,5 km'
     };
   }
 
@@ -713,6 +715,7 @@ function actualizarEtiquetasFuentePerfil(meta) {
 
 async function consultarPerfilSegunModelo(lat, lon, dias, modelo) {
   const configuracion = obtenerConfiguracionPerfil(modelo);
+  if (configuracion.id === 'arome_hd') return null;
   const datosPerfil = configuracion.id === 'arome'
     ? await consultarPerfilArome(lat, lon, Math.min(dias, configuracion.maxDias))
     : await consultarPerfilGfs(lat, lon, Math.min(dias, configuracion.maxDias));
@@ -1081,6 +1084,24 @@ function recalcularCapeDiarioArome(datos) {
   });
 }
 
+// Exclusivamente CAPE nativo AROME HD de la consulta explícita 0,01°.
+function aplicarIndicesInestabilidadHd(datos) {
+  const h = datos.hourly;
+  const cape = Array.isArray(h.cape)
+    ? h.cape.map(v => v === null || v === undefined ||
+        v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
+    : Array(h.time.length).fill(null);
+  h.cape = cape;
+  h.cape_native_arome = [...cape];
+  h.convective_inhibition = Array(h.time.length).fill(null);
+  h.lifted_index = Array(h.time.length).fill(null);
+  estado.fuentesVariables.cape = serieTieneDatos(cape)
+    ? 'AROME HD 0,01° · CAPE nativo' : 'AROME HD · CAPE no disponible';
+  estado.fuentesVariables.convective_inhibition = 'AROME HD · sin perfil isobárico';
+  estado.fuentesVariables.lifted_index = 'AROME HD · sin perfil isobárico';
+  recalcularCapeDiarioArome(datos);
+}
+
 function aplicarDpvArome(datos, perfilArome) {
   const tiempos = datos?.hourly?.time || [];
   const calculado = window.MetVlcComparador.calcularDpvArome(perfilArome, tiempos);
@@ -1331,7 +1352,9 @@ function actualizarGraficoCape(h, etiquetas, modelo) {
   const fuenteTexto = $('fuenteCape');
 
   if (fuenteTexto) {
-    fuenteTexto.textContent = 'AROME France 2,5 km · CAPE nativo del modelo. El eje temporal termina en la última hora para la que AROME devuelve CAPE.';
+    fuenteTexto.textContent = estado.modelo === CONFIG.modeloAromeHd
+      ? 'AROME HD 0,01° (≈1,3 km) · CAPE nativo del modelo. Sin sustitución por AROME 2,5 km.'
+      : 'AROME France 2,5 km · CAPE nativo del modelo. El eje temporal termina en la última hora para la que AROME devuelve CAPE.';
   }
 
   if (!disponible) {
@@ -1340,7 +1363,9 @@ function actualizarGraficoCape(h, etiquetas, modelo) {
       delete estado.graficos.cape;
     }
     canvas.hidden = true;
-    aviso.textContent = 'AROME no ha devuelto CAPE nativo para este punto/hora.';
+    aviso.textContent = estado.modelo === CONFIG.modeloAromeHd
+      ? 'Sin CAPE nativo AROME HD para este punto/hora. No se utilizan valores de AROME 2,5 km.'
+      : 'AROME no ha devuelto CAPE nativo para este punto/hora.';
     aviso.hidden = false;
     return;
   }
@@ -1356,7 +1381,9 @@ function actualizarGraficoCape(h, etiquetas, modelo) {
     type: 'line',
     data: {
       labels: ventana.etiquetas,
-      datasets: [linea('CAPE nativo · AROME', capeArome, COLORES.capeNativo, 'y', 2.6)]
+      datasets: [linea(estado.modelo === CONFIG.modeloAromeHd
+        ? 'CAPE nativo · AROME HD 1,3 km' : 'CAPE nativo · AROME 2,5 km',
+        capeArome, COLORES.capeNativo, 'y', 2.6)]
     },
     options: {
       ...opcionesComunes(),
@@ -1400,7 +1427,9 @@ function actualizarGraficoCin(h, etiquetas, modelo) {
   const fuenteTexto = $('fuenteCin');
 
   if (fuenteTexto) {
-    fuenteTexto.textContent = 'AROME France 2,5 km · CIN calculado desde el mismo perfil termodinámico que CAPE. Se representa con signo negativo: 0 J/kg = sin inhibición; cuanto más negativo, mayor inhibición. El eje temporal se limita a las horas con datos AROME disponibles.';
+    fuenteTexto.textContent = estado.modelo === CONFIG.modeloAromeHd
+      ? 'AROME HD 1,3 km · CIN no calculable: el perfil termodinámico completo HD no está disponible en esta fuente.'
+      : 'AROME France 2,5 km · CIN calculado desde el mismo perfil termodinámico que CAPE. Se representa con signo negativo: 0 J/kg = sin inhibición; cuanto más negativo, mayor inhibición. El eje temporal se limita a las horas con datos AROME disponibles.';
   }
 
   if (!cinDisponible) {
@@ -1409,7 +1438,9 @@ function actualizarGraficoCin(h, etiquetas, modelo) {
       delete estado.graficos.cin;
     }
     canvas.hidden = true;
-    aviso.textContent = 'AROME no ha devuelto un perfil válido para calcular CIN en este punto/hora.';
+    aviso.textContent = estado.modelo === CONFIG.modeloAromeHd
+      ? 'Sin CIN AROME HD: no se distribuye el perfil vertical necesario. No se usa AROME 2,5 km.'
+      : 'AROME no ha devuelto un perfil válido para calcular CIN en este punto/hora.';
     aviso.hidden = false;
     return;
   }
@@ -1479,7 +1510,9 @@ function actualizarGraficoLi(h, etiquetas, modelo) {
   if (!serieTieneDatos(datos)) {
     if (estado.graficos.li) { estado.graficos.li.destroy(); delete estado.graficos.li; }
     canvas.hidden = true;
-    aviso.textContent = 'AROME no ha devuelto un perfil válido para calcular Lifted Index en este punto/hora.';
+    aviso.textContent = estado.modelo === CONFIG.modeloAromeHd
+      ? 'Sin Lifted Index AROME HD: falta el perfil isobárico necesario. No se usa AROME 2,5 km.'
+      : 'AROME no ha devuelto un perfil válido para calcular Lifted Index en este punto/hora.';
     aviso.hidden = false;
     return;
   }
