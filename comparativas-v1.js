@@ -8,7 +8,7 @@ window.MetVlcComparador = (() => {
   const VARIABLES = [
     'temperature_2m', 'temperature_850hPa', 'temperature_500hPa',
     'relative_humidity_2m', 'relative_humidity_700hPa',
-    'wind_speed_10m', 'wind_gusts_10m'
+    'wind_speed_10m', 'wind_gusts_10m', 'precipitation'
   ];
   const COLORES_SERIES = Object.freeze({
     temperature_2m: '#de4c38',
@@ -17,7 +17,8 @@ window.MetVlcComparador = (() => {
     relative_humidity_2m: '#16845f',
     relative_humidity_700hPa: '#1789b0',
     wind_speed_10m: '#2373b5',
-    wind_gusts_10m: '#c34a31'
+    wind_gusts_10m: '#c34a31',
+    precipitation: '#2784cf'
   });
 
   function datosValidos(serie) {
@@ -109,6 +110,13 @@ window.MetVlcComparador = (() => {
     return { arome: base, errores: [] };
   }
 
+  // Escala de visibilidad inicial. La leyenda permite activar el resto de niveles.
+  function visibleInicial(grupo, variable) {
+    if (grupo === 'temperatura') return variable === 'temperature_850hPa';
+    if (grupo === 'humedad') return variable === 'relative_humidity_2m';
+    return true;
+  }
+
   function lineaComparativa(nombre, valores, variable, modelo) {
     const lineaBase = linea(nombre + ' · ' + modelo, valores, COLORES_SERIES[variable], 'y', 2.2);
     lineaBase.borderDash = modelo === 'ECMWF' ? [7, 5] : [];
@@ -129,7 +137,9 @@ window.MetVlcComparador = (() => {
       for (const [modelo, series] of modelos) {
         const datos = series?.[variable];
         if (datosValidos(datos)) {
-          datasets.push(lineaComparativa(nombre, datos, variable, modelo));
+          const dataset = lineaComparativa(nombre, datos, variable, modelo);
+          dataset.hidden = !visibleInicial(grupo, variable);
+          datasets.push(dataset);
         }
       }
     }
@@ -162,6 +172,54 @@ window.MetVlcComparador = (() => {
     };
   }
 
+  function graficoPrecipitacion(etiquetas) {
+    const globales = estado.modelo === 'ncep_gfs_seamless';
+    const comparacion = estado.comparacion || {};
+    const modelos = globales
+      ? [['GFS', comparacion.gfs], ['ECMWF', comparacion.ecmwf]]
+      : [['AROME', comparacion.arome]];
+    const datasets = [];
+    for (const [modelo, serie] of modelos) {
+      if (!datosValidos(serie?.precipitation)) continue;
+      datasets.push({
+        type: 'bar',
+        label: 'Precipitación · ' + modelo,
+        data: serie.precipitation,
+        backgroundColor: modelo === 'ECMWF' ? 'rgba(25,139,145,.65)' : 'rgba(39,132,207,.65)',
+        borderColor: modelo === 'ECMWF' ? '#198b91' : COLORES_SERIES.precipitation,
+        borderWidth: 1,
+        barPercentage: .82,
+        categoryPercentage: .8
+      });
+    }
+    return {
+      type: 'bar',
+      data: { labels: etiquetas, datasets },
+      options: {
+        ...opcionesComunes(etiquetas.length),
+        scales: {
+          x: escalaX(),
+          y: { beginAtZero: true, title: { display: true, text: 'Precipitación (mm/h)' } }
+        }
+      }
+    };
+  }
+
+  // DPV de AROME exclusivamente; valores calculados con T y HR de la misma hora.
+  // 0,6108 exp(17,27*T/(T+237,3)) * (1-HR/100), resultado en kPa.
+  function calcularDpvArome(perfil, tiemposBase) {
+    const h = perfil?.hourly;
+    const temp = serieAlineada(h, 'temperature_2m', tiemposBase);
+    const humedad = serieAlineada(h, 'relative_humidity_2m', tiemposBase);
+    const dpv = temp.map((t, i) => {
+      const hr = humedad[i];
+      if (t == null || hr == null || !Number.isFinite(t) || !Number.isFinite(hr) ||
+          t < -90 || t > 65 || hr < 0 || hr > 100) return null;
+      return Math.max(0, 0.6108 * Math.exp(17.27 * t / (t + 237.3)) * (1 - hr / 100));
+    });
+    return { dpv, temperatura: temp, humedad };
+  }
+
   function renderizar(datos) {
     const h = datos.hourly;
     const etiquetas = h.time.map(formatearEtiquetaEje);
@@ -178,6 +236,7 @@ window.MetVlcComparador = (() => {
       ['wind_speed_10m', 'Velocidad 10 m'],
       ['wind_gusts_10m', 'Rachas 10 m']
     ], 'Viento (km/h)', { beginAtZero: true }));
+    crearGrafico('precipitacion', 'graficoPrecipitacion', graficoPrecipitacion(etiquetas));
 
     const esGlobal = estado.modelo === 'ncep_gfs_seamless';
     const comp = estado.comparacion || {};
@@ -207,5 +266,5 @@ window.MetVlcComparador = (() => {
     actualizarTiraDireccionViento(h.time, h.wind_direction_10m);
   }
 
-  return Object.freeze({ consultarGlobales, prepararArome, renderizar, datosValidos, serieAlineada });
+  return Object.freeze({ consultarGlobales, prepararArome, renderizar, datosValidos, serieAlineada, calcularDpvArome, visibleInicial });
 })();
