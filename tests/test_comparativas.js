@@ -10,22 +10,24 @@ const comparador = fs.readFileSync('comparativas-v1.js', 'utf8');
 const opts = [...html.matchAll(/<select id="modelo">([\s\S]*?)<\/select>/g)];
 assert.equal(opts.length, 1, 'Debe haber un solo selector de modelos');
 const valores = [...opts[0][1].matchAll(/<option value="([^"]+)"/g)].map(x => x[1]);
-assert.deepEqual(valores, ['ncep_gfs_seamless', 'meteofrance_seamless']);
+assert.deepEqual(valores, ['ncep_gfs_seamless', 'meteofrance_seamless', 'meteofrance_arome_france_hd']);
 assert(html.includes('value="2">48 horas</option>'));
 assert(html.includes('id="graficoHumedad"'));
 assert(html.includes('id="sinDatosDpv"'));
 assert(html.includes('Precipitación comparativa'));
-assert(html.includes('DPV calculado exclusivamente'));
+assert(html.includes('DPV calculado hora a hora'));
 assert(html.includes('comparativas-v1.js'));
 for (const id of ['graficoTermico', 'graficoViento', 'graficoCape', 'graficoCin', 'graficoLi', 'graficoPbl']) {
   assert(html.includes('id="' + id + '"'), 'Se conserva ' + id);
 }
 assert(app.includes("consultarPerfilArome(lat, lon"), 'Se conserva consulta AROME de inestabilidad');
 assert(app.includes("aplicarIndicesInestabilidadArome(datos, perfilAromeInestabilidad)"));
-assert(app.includes("const url = new URL(esArome ? CONFIG.apiPerfilArome : CONFIG.apiForecast)"));
-assert(app.includes("parametros.models = esArome ? CONFIG.modeloPerfilArome : modelo.id"));
+assert(app.includes("const url = new URL(esArome || esHd ? CONFIG.apiPerfilArome : CONFIG.apiForecast)"));
+assert(app.includes("parametros.models = esArome ? CONFIG.modeloPerfilArome"));
 assert(app.includes("aplicarDpvArome(datos, perfilAromeInestabilidad)"),
-  'El DPV usa el mismo perfil AROME que la inestabilidad');
+  'DPV de los otros modos usa el perfil AROME 2,5 km');
+assert(app.includes("aplicarDpvArome(datos, {"),
+  'DPV de HD usa T y HR de la previsión HD');
 assert(!app.includes("barras('Precipitación mm'"), 'No mantener la precipitación GFS aislada');
 assert(app.includes("datos.hourly.vapour_pressure_deficit = calculado.dpv"));
 assert(app.includes("datos.daily.vapour_pressure_deficit_max = datos.daily.time.map"));
@@ -49,7 +51,8 @@ const estado = {
 };
 const context = {
   window: {},
-  CONFIG: {apiForecast: 'https://api.open-meteo.com/v1/forecast', zonaHoraria: 'Europe/Madrid'},
+  CONFIG: {apiForecast: 'https://api.open-meteo.com/v1/forecast', zonaHoraria: 'Europe/Madrid',
+    modeloAromeHd: 'meteofrance_arome_france_hd'},
   URL, URLSearchParams, AbortController, setTimeout, clearTimeout, console,
   estado,
   document: {getElementById: id => elementos[id] ||= {textContent:'', hidden:true}},
@@ -167,12 +170,41 @@ const C = context.window.MetVlcComparador;
   assert.equal(grafos.precipitacion.config.data.datasets.length,1, 'AROME una sola precipitación');
   assert.equal(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden).length,1,
     'AROME: 850 hPa visible por defecto');
-  assert(elementos.notaMasa850.textContent.includes('AROME máx.'));
+  assert(elementos.notaMasa850.textContent.includes('AROME 2,5 km máx.'));
   assert(!elementos.notaMasa850.textContent.includes('ECMWF máx.'));
   assert(!elementos.notaMasa850.textContent.includes('ICON-EU máx.'));
   assert.equal(grafos.humedad.config.data.datasets.filter(ds=>!ds.hidden).length,1,
     'AROME: HR 2 m visible por defecto');
   assert(!grafos.termico.config.data.datasets.some(ds=>ds.borderDash.length),'AROME sin rayas ECMWF');
+
+  // AROME HD: solo T2m/HR/viento/lluvia son HD. T850/T500/HR700 proceden del perfil 2,5.
+  estado.modelo='meteofrance_arome_france_hd';
+  const hd = {hourly:{
+    time:tiempos,temperature_2m:[32,30],temperature_850hPa:[88,88],
+    relative_humidity_2m:[21,31],precipitation:[0.9,1.4],
+    wind_speed_10m:[24,36],wind_gusts_10m:[54,65],
+    wind_direction_10m:[170,180]
+  }};
+  estado.comparacion = C.prepararArome(hd, perfil);
+  C.renderizar(hd);
+  assert.equal(grafos.termico.config.data.datasets.length,3,'AROME HD y perfil: 3 curvas');
+  assert.equal(grafos.termico.config.data.datasets[0].label,'2 m · AROME HD 1,3 km');
+  assert.equal(grafos.termico.config.data.datasets[0].data[0],32);
+  assert.equal(grafos.termico.config.data.datasets[1].label,'850 hPa · AROME 2,5 km');
+  assert.equal(grafos.termico.config.data.datasets[1].data[0],-1);
+  assert.equal(grafos.termico.config.data.datasets[2].label,'500 hPa · AROME 2,5 km');
+  assert.equal(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden).length,1);
+  assert(!grafos.termico.config.data.datasets[0].hidden,'HD: T2m visible por defecto');
+  assert(grafos.termico.config.data.datasets[1].hidden,'HD: T850 no se confunde con HD');
+  assert.equal(grafos.humedad.config.data.datasets[0].label,'Superficie (2 m) · AROME HD 1,3 km');
+  assert.equal(grafos.humedad.config.data.datasets[1].label,'700 hPa · AROME 2,5 km');
+  assert.equal(grafos.precipitacion.config.data.datasets[0].label,'Precipitación · AROME HD 1,3 km');
+  assert.equal(grafos.precipitacion.config.data.datasets[0].data[0],0.9);
+  assert(elementos.estadoComparacion.textContent.includes('T850/T500/HR700'));
+  assert(elementos.notaMasa850.textContent.includes('AROME 2,5 km máx.'));
+  assert(elementos.notaHumedad700.textContent.includes('AROME 2,5 km'));
+  assert(elementos.notaDireccionModelo.textContent.includes('AROME HD'));
+  estado.modelo='meteofrance_seamless';
 
   // DPV calculado de T/HR de AROME, sin convertir null a cero ni GFS a AROME.
   const formula = (t, rh) =>
@@ -200,5 +232,5 @@ const C = context.window.MetVlcComparador;
   assert.equal(degradado.icon, null);
   assert(degradado.errores.some(x=>x.startsWith('ICON-EU:')));
 
-  console.log('OK: 2 opciones, GFS/ECMWF/ICON-EU independientes, gráficas de tres modelos, horizonte ICON y DPV AROME intacto');
+  console.log('OK: 3 opciones; GFS/ECMWF/ICON-EU, AROME 2,5 y HD independientes; perfiles y DPV correctos');
 })().catch(err=>{console.error(err);process.exitCode=1;});

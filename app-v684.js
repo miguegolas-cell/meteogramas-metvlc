@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION_METVLC = '6.9.4';
+const VERSION_METVLC = '6.9.5';
 
 const CONFIG = {
   puntoInicial: { lat: 39.4699, lon: -0.3763, nombre: 'València' },
@@ -9,6 +9,7 @@ const CONFIG = {
   apiGfs: 'https://api.open-meteo.com/v1/gfs',
   apiPerfilArome: 'https://api.open-meteo.com/v1/meteofrance',
   modeloPerfilArome: 'meteofrance_arome_france0025',
+  modeloAromeHd: 'meteofrance_arome_france_hd',
   archivoObservacionesAemet: 'datos/observaciones_aemet.json',
   archivoObservacionesSiar: 'datos/observaciones_siar.json',
   umbralEstacionCercanaKm: 40,
@@ -53,6 +54,15 @@ const CONFIG = {
       probPrecipitacion: false,
       variablesAvanzadas: [],
       ayuda: 'AROME France nativo de 2,5 km (hasta 48 horas). No mezcla con ARPEGE. La inestabilidad continúa utilizando el mismo perfil AROME.'
+    },
+    meteofrance_arome_france_hd: {
+      id: 'meteofrance_arome_france_hd',
+      nombre: 'AROME HD · 1,3 km (malla API ~1,5 km)',
+      corto: 'AROME HD',
+      maxDias: 2,
+      probPrecipitacion: false,
+      variablesAvanzadas: [],
+      ayuda: 'AROME HD de Météo-France hasta 48 horas: T/HR a 2 m, viento, rachas, precipitación y DPV propios de HD. T850/T500/HR700, CAPE/CIN/LI y perfil vertical: AROME 2,5 km, indicado por separado.'
     }
   }
 };
@@ -412,6 +422,12 @@ async function consultarPrediccion(lat, lon, nombre) {
     }
     const datos = await respuesta.json();
     validarRespuesta(datos);
+    if (modelo.id === CONFIG.modeloAromeHd &&
+        !['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m',
+          'wind_gusts_10m', 'precipitation']
+          .every(variable => serieTieneDatos(datos.hourly[variable]))) {
+      throw new Error('AROME HD no ofrece datos de superficie válidos en estas coordenadas. No se sustituye por AROME 2,5 km ni ARPEGE.');
+    }
     if (consultaId !== estado.consultaId) return;
 
     // Guardamos ya el punto y la elevación actual para que los cálculos termodinámicos
@@ -443,10 +459,39 @@ async function consultarPrediccion(lat, lon, nombre) {
     combinarDatosAvanzados(datos, datosAvanzados);
     normalizarDatosOpcionales(datos);
     aplicarApoyoGfs(datos, apoyoGfs, modelo);
-    aplicarIndicesInestabilidadArome(datos, perfilAromeInestabilidad);
-    // DPV exclusivamente desde T2m y HR2m del AROME nativo (hasta 48 h).
-    // No usar el DPV original del GFS/ECMWF/Best Match en ningún resumen ni tabla.
-    aplicarDpvArome(datos, perfilAromeInestabilidad);
+    if (modelo.id === CONFIG.modeloAromeHd) {
+      // Para la opción HD, T850 de apoyo SIEMPRE viene del perfil AROME 2,5 km,
+      // nunca se presenta la T850 del GFS como si fuera de AROME.
+      const serie850 = window.MetVlcComparador.serieAlineada(
+        perfilAromeInestabilidad?.hourly, 'temperature_850hPa', datos.hourly.time);
+      datos.hourly.temperature_850hPa = serie850;
+      estado.fuentesVariables.temperature_850hPa = serieTieneDatos(serie850)
+        ? 'AROME France 2,5 km (perfil)' : 'AROME 2,5 km no disponible';
+    }
+    if (modelo.id === CONFIG.modeloAromeHd &&
+        perfilAromeInestabilidad?.elevation != null &&
+        Number.isFinite(Number(perfilAromeInestabilidad.elevation))) {
+      // Los diagnósticos verticales se calculan con la elevación de la malla
+      // AROME 2,5 km, no con la elevación de superficie HD, que puede diferir.
+      aplicarIndicesInestabilidadArome(
+        { ...datos, elevation: Number(perfilAromeInestabilidad.elevation) },
+        perfilAromeInestabilidad);
+    } else {
+      aplicarIndicesInestabilidadArome(datos, perfilAromeInestabilidad);
+    }
+    // La opción HD calcula el DPV con sus PROPIAS T2m y HR2m, hora a hora.
+    // En modo Globales y AROME 2,5 km se preserva el perfil AROME 2,5 km.
+    if (modelo.id === CONFIG.modeloAromeHd) {
+      aplicarDpvArome(datos, {
+        hourly: {
+          time: datos.hourly.time,
+          temperature_2m: datos.hourly.temperature_2m,
+          relative_humidity_2m: datos.hourly.relative_humidity_2m
+        }
+      });
+    } else {
+      aplicarDpvArome(datos, perfilAromeInestabilidad);
+    }
 
     estado.datos = datos;
     estado.perfilSkewT = perfilSkewT;
@@ -454,7 +499,7 @@ async function consultarPrediccion(lat, lon, nombre) {
     estado.comparacion = modelo.id === 'ncep_gfs_seamless'
       ? (consultas[4].status === 'fulfilled'
         ? consultas[4].value
-        : { gfs: null, ecmwf: null, errores: ['No se han podido consultar los modelos globales.'] })
+        : { gfs: null, ecmwf: null, icon: null, errores: ['No se han podido consultar los modelos globales.'] })
       : window.MetVlcComparador.prepararArome(datos, perfilSkewT);
 
     actualizarEstadoVariablesAvanzadas(datos, modelo);
@@ -480,14 +525,18 @@ async function consultarPrediccion(lat, lon, nombre) {
 }
 
 function construirUrlForecast(lat, lon, dias, modelo) {
-  // AROME debe ser el modelo nativo 2,5 km, no la serie seamless que prolonga con ARPEGE.
+  // Elegir EXPLÍCITAMENTE el modelo AROME nativo. Nunca usar seamless/ARPEGE.
   const esArome = modelo.id === 'meteofrance_seamless';
-  const url = new URL(esArome ? CONFIG.apiPerfilArome : CONFIG.apiForecast);
+  const esHd = modelo.id === CONFIG.modeloAromeHd;
+  const url = new URL(esArome || esHd ? CONFIG.apiPerfilArome : CONFIG.apiForecast);
   const hourly = [
     'temperature_2m', 'relative_humidity_2m', 'dew_point_2m', 'vapour_pressure_deficit',
     'precipitation', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'cape'
   ];
   if (modelo.probPrecipitacion) hourly.splice(5, 0, 'precipitation_probability');
+  // HD ofrece campos de superficie, no CAPE ni niveles de presión. El CAPE
+  // provendrá del perfil independiente de AROME 2,5 km.
+  if (esHd) hourly.splice(hourly.indexOf('cape'), 1);
 
   const daily = [
     'temperature_2m_max', 'temperature_2m_min', 'relative_humidity_2m_max',
@@ -495,6 +544,7 @@ function construirUrlForecast(lat, lon, dias, modelo) {
     'wind_direction_10m_dominant', 'vapour_pressure_deficit_max', 'cape_max',
     'sunrise', 'sunset'
   ];
+  if (esHd) daily.splice(daily.indexOf('cape_max'), 1);
 
   const parametros = {
     latitude: lat.toFixed(5),
@@ -510,7 +560,8 @@ function construirUrlForecast(lat, lon, dias, modelo) {
   // En "Mejor ajuste" Open-Meteo selecciona el modelo automáticamente;
   // no debe enviarse un identificador de modelo ficticio.
   if (modelo.id !== 'best_match') {
-    parametros.models = esArome ? CONFIG.modeloPerfilArome : modelo.id;
+    parametros.models = esArome ? CONFIG.modeloPerfilArome
+      : esHd ? CONFIG.modeloAromeHd : modelo.id;
   }
   url.search = new URLSearchParams(parametros);
   return url;
@@ -617,14 +668,17 @@ async function solicitarGfsVariables(lat, lon, dias, variables, tiemposBase = nu
 }
 
 function obtenerConfiguracionPerfil(modelo = obtenerModeloSeleccionado()) {
-  if (modelo?.id === 'meteofrance_seamless') {
+  if (modelo?.id === 'meteofrance_seamless' ||
+      modelo?.id === CONFIG.modeloAromeHd) {
     return {
       id: 'arome',
       nombre: 'Météo-France AROME France 2,5 km',
       corto: 'AROME',
       niveles: CONFIG.nivelesPerfilArome,
       maxDias: 2,
-      motivo: 'seleccionado junto a AROME/ARPEGE'
+      motivo: modelo.id === CONFIG.modeloAromeHd
+        ? 'perfil complementario de AROME 2,5 km; superficie HD 1,3 km'
+        : 'seleccionado junto a AROME 2,5 km'
     };
   }
 
@@ -1170,7 +1224,10 @@ function actualizarGraficos(datos) {
       data: {
         labels: ventanaDpv.etiquetas,
         datasets: [{
-          ...relleno('DPV calculado · AROME 2,5 km (kPa)', ventanaDpv.datos, COLORES.dpv, 'y'),
+          ...relleno(estado.modelo === CONFIG.modeloAromeHd
+            ? 'DPV calculado · AROME HD 1,3 km (kPa)'
+            : 'DPV calculado · AROME 2,5 km (kPa)',
+            ventanaDpv.datos, COLORES.dpv, 'y'),
           metvlcVariable: 'vapour_pressure_deficit'
         }]
       },

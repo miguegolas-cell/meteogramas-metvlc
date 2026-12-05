@@ -8,7 +8,9 @@ on:
       - 'index.html'
       - 'estilos-v684.css'
       - 'tests/test_comparativas.js'
+      - 'tests/test_arome_hd.js'
       - 'tests/smoke_api_icon.py'
+      - 'tests/smoke_api_arome_hd.py'
       - 'umbrales-v1.js'
       - 'tests/test_umbrales.js'
       - 'tests/smoke_api_comparativas.py'
@@ -36,6 +38,7 @@ jobs:
         run: |
           node tests/test_comparativas.js
           node tests/test_umbrales.js
+          node tests/test_arome_hd.js
 
   # La API pública de Open-Meteo limita solicitudes (HTTP 429); la integración
   # con datos vivos se mantiene bajo ejecución manual, no bloquea cambios de UI.
@@ -64,3 +67,14 @@ jobs:
           python-version: '3.11'
       - name: Validar API ICON-EU nativa con presión, viento y lluvia
         run: python tests/smoke_api_icon.py
+
+  arome-hd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validar AROME HD 48 horas y cobertura en València, Gandia y Barx
+        run: python tests/smoke_api_arome_hd.py

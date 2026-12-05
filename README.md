@@ -1,3 +1,21 @@
+# MetVlc 6.9.5 · AROME HD 1,3 km como tercera opción independiente
+
+## Selector y procedencia por campo
+
+El selector tiene **tres opciones**, sin cambiar la opción por defecto: «Comparativa GFS/ECMWF/ICON-EU», «AROME 2,5 km» y **«AROME HD 1,3 km (48 h)»**. Météo-France define AROME HD como producto de 1,3 km; la malla publicada por Open-Meteo es ~0,01° (aprox. 1,5 km).
+
+- Fuente AROME HD auténtica: **\`https://api.open-meteo.com/v1/meteofrance\`**, identificador **\`meteofrance_arome_france_hd\`**, 48 horas, *sin* fallback a la opción seamless ni a ARPEGE.
+- **AROME HD:** T2m, HR2m, punto de rocío, viento y dirección a 10 m, rachas y precipitación horaria; valores actuales, máximos y mínimos y acumulados diarios. **DPV calculado exclusivamente con la T2m y HR2m originales de AROME HD para la misma hora**.
+- **AROME 2,5 km:** T850, T500, HR700, perfil vertical/Skew-T/hodógrafa y CAPE nativo, CIN y LI derivados del perfil. El diagnóstico vertical utiliza la elevación de la malla de AROME 2,5 km. Los datos se alinean por fecha y hora sin imputación desde GFS/ECMWF.
+- En **AROME HD**, por defecto se muestra **T2m** en la gráfica térmica (HD nativo); T850 y T500 pueden activarse desde la leyenda y llevan la etiqueta AROME 2,5 km. HR2m de HD es visible por defecto; HR700 de AROME 2,5 km está inicialmente oculta.
+- La gráfica de viento, rachas, precipitación, avisos de coincidencia, resumen, tablas diarias y nocturnas y flechas utilizan las variables superficiales nativas de HD. Los avisos meteorológicos son orientativos, no el peligro oficial de AEMET.
+- En la opción **AROME 2,5 km** anterior se conservan su fuente, series y cálculos; en el modo global se mantienen GFS/ECMWF/ICON-EU, con el DPV original de AROME 2,5 km. No se altera ninguna capa de vegetación ni FFMC/DMC/DC.
+- Si la respuesta de HD no incluye temperatura, humedad, viento, rachas o precipitación numéricos, se indica que no hay datos válidos para las coordenadas seleccionadas, **sin sustituir silenciosamente los valores por los de otro modelo**.
+- **Validación real** de la petición completa a Open-Meteo con València, Gandia y Barx: 48 horas y todas las variables horarias exigidas en los tres puntos. Pruebas independientes validan el selector, URLs, ausencia de CAPE nativo HD y asociación explícita a AROME 2,5 km del perfil. La documentación oficial confirma que HD carece de niveles de presión.
+- Los límites de la API pública, sus condiciones de uso y el origen del modelo deben conservarse en cualquier redistribución o crecimiento de tráfico.
+
+## Historial
+
 # MetVlc 6.9.4 · Incorporación de ICON-EU del DWD
 
 ## Tres pronósticos independientes en el modo de comparación

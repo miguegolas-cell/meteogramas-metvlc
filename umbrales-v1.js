@@ -154,7 +154,7 @@ window.MetVlcUmbrales = (() => {
     const comp = estado.comparacion || {};
     const modelos = global
       ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf], ['ICON-EU', comp.icon]]
-      : [['AROME', comp.arome]];
+      : [[estado.modelo === CONFIG.modeloAromeHd ? 'AROME HD' : 'AROME 2,5 km', comp.arome]];
     const texto = modelos.map(([nombre, serie]) => {
       const acumulado = totalLluvia(serie, tiempos, desde);
       return nombre + ': ' + (acumulado
@@ -174,7 +174,7 @@ window.MetVlcUmbrales = (() => {
     const comp = estado.comparacion || {};
     const modelos = global
       ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf], ['ICON-EU', comp.icon]]
-      : [['AROME', comp.arome]];
+      : [[estado.modelo === CONFIG.modeloAromeHd ? 'AROME HD' : 'AROME 2,5 km', comp.arome]];
     const textos = modelos.map(([nombre, serie]) => {
       const evalua = evaluarModelo(serie, tiempos, desde);
       if (!evalua || evalua.evaluables === 0) return nombre + ': datos insuficientes.';
