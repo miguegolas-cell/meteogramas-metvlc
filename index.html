@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="estilos-v684.css?v=6.9.0">
+  <link rel="stylesheet" href="estilos-v684.css?v=6.9.1">
   <link rel="stylesheet" href="vegetacion-v1.css?v=1.0.0">
 </head>
 <body>
@@ -212,7 +212,7 @@
         <article class="grafico grafico-comparativo">
           <div class="titulo-grafico">
             <h3>1.1 Temperatura a 2 m, 850 hPa y 500 hPa</h3>
-            <p>Color por nivel; línea continua GFS y discontinua ECMWF. En AROME se muestra una sola línea por nivel.</p>
+            <p>Por defecto se muestran solo las temperaturas a 850 hPa. Pulsa las etiquetas de la leyenda para activar las de 2 m o 500 hPa. GFS continuo y ECMWF discontinuo.</p>
           </div>
           <div class="lienzo"><canvas id="graficoTermico"></canvas></div>
           <p id="estadoTemp850" class="nota-variable" hidden></p>
@@ -221,7 +221,7 @@
         <article class="grafico grafico-comparativo">
           <div class="titulo-grafico">
             <h3>1.2 Humedad relativa en superficie y a 700 hPa</h3>
-            <p>Comparación GFS–ECMWF a 2 m y 700 hPa, o series AROME según selección.</p>
+            <p>Por defecto se muestra solo la humedad relativa a 2 m. Activa 700 hPa desde la leyenda cuando quieras compararla.</p>
           </div>
           <div class="lienzo"><canvas id="graficoHumedad"></canvas></div>
         </article>
@@ -240,18 +240,18 @@
 
         <article class="grafico">
           <div class="titulo-grafico">
-            <h3>3. Precipitación</h3>
-            <p>Precipitación horaria y probabilidad del modelo principal (GFS de referencia en modo global).</p>
+            <h3>3. Precipitación comparativa</h3>
+            <p>Acumulado horario en mm: barras GFS y ECMWF lado a lado; en modo AROME, únicamente su pronóstico.</p>
           </div>
           <div class="lienzo"><canvas id="graficoPrecipitacion"></canvas></div>
         </article>
 
         <article class="grafico">
           <div class="titulo-grafico">
-            <h3>4. Déficit de presión de vapor</h3>
-            <p>Evolución horaria del DPV en kPa, según el modelo principal (GFS en modo global).</p>
+            <h3>4. Déficit de presión de vapor · AROME</h3>
+            <p>DPV calculado exclusivamente con temperatura a 2 m y humedad relativa a 2 m de AROME France 2,5 km. Horizonte de hasta 48 horas, también al seleccionar Globales.</p>
           </div>
-          <div class="lienzo"><canvas id="graficoDpv"></canvas></div>
+          <div class="lienzo"><canvas id="graficoDpv"></canvas><div id="sinDatosDpv" class="sin-datos" hidden></div></div>
         </article>
 
         <div class="separador-seccion">
@@ -494,7 +494,7 @@
   <footer>
     <p><strong>Predicción automática:</strong> <span id="modeloFuente">Auto · resolución variable</span>, suministrada mediante Open-Meteo.</p>
     <p><strong>Cartografía:</strong> OpenStreetMap / OpenTopoMap. Límite provincial mediante servicio cartográfico público.</p>
-    <p>Las tres gráficas comparativas usan GFS y ECMWF IFS 0,25° (~25 km), cuyos resultados no tienen la misma resolución espacial; en modo AROME se usan sus series nativas, hasta 48 horas. En modo global el resumen operativo, la precipitación y el DPV utilizan GFS como referencia. El CAPE del meteograma es el valor nativo de AROME France 2,5 km; CIN y LI se calculan con el perfil AROME. Dentro del Skew-T, el SBCAPE/CIN y los niveles termodinámicos se calculan desde el perfil y estos niveles se expresan en hPa y metros AGL. El perfil vertical y el Skew-T usan <span id="fuentePerfilPie">el modelo correspondiente</span>: GFS en modo global y AROME France en modo AROME.</p>
+    <p>Las cuatro gráficas comparativas (temperaturas, humedad, viento y precipitaciones) usan GFS y ECMWF IFS 0,25° (~25 km), cuyos resultados no tienen la misma resolución espacial; en modo AROME se usan sus series nativas, hasta 48 horas. En modo global el resumen operativo, la precipitación y el DPV utilizan GFS como referencia. El CAPE del meteograma es el valor nativo de AROME France 2,5 km; CIN y LI se calculan con el perfil AROME. Dentro del Skew-T, el SBCAPE/CIN y los niveles termodinámicos se calculan desde el perfil y estos niveles se expresan en hPa y metros AGL. El perfil vertical y el Skew-T usan <span id="fuentePerfilPie">el modelo correspondiente</span>: GFS en modo global y AROME France en modo AROME.</p>
     <p>Observaciones de estaciones: AEMET OpenData y SiAR-MAPA cuando los archivos actualizados están disponibles. Información orientativa; los avisos y predicciones oficiales corresponden a AEMET.</p>
   </footer>
 
@@ -502,8 +502,8 @@
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-  <script src="app-v684.js?v=6.9.0"></script>
-  <script src="comparativas-v1.js?v=1.0.0"></script>
+  <script src="app-v684.js?v=6.9.1"></script>
+  <script src="comparativas-v1.js?v=1.1.0"></script>
   <script src="vegetacion-v1.js?v=1.0.0"></script>
 </body>
 </html>
