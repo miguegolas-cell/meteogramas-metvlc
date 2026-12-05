@@ -154,16 +154,18 @@ window.MetVlcComparador = (() => {
         ...opcionesComunes(etiquetas.length),
         plugins: {
           ...opcionesComunes().plugins,
-          ...(grupo === 'temperatura' ? {
-            bandasOperativas: {
-              soloSiVariable: 'temperature_850hPa',
-              bandas: [
-                { desde: UMBRALES_850[0], hasta: UMBRALES_850[1], etiqueta: 'T850 · 20–24 °C', color: 'rgba(242,192,60,.13)' },
-                { desde: UMBRALES_850[1], hasta: UMBRALES_850[2], etiqueta: 'T850 · 24–28 °C', color: 'rgba(231,138,51,.16)' },
-                { desde: UMBRALES_850[2], hasta: 55, etiqueta: 'T850 ≥ 28 °C', color: 'rgba(219,81,69,.15)' }
-              ]
-            }
-          } : {}),
+          ...(window.MetVlcUmbrales
+            ? { bandasOperativas: window.MetVlcUmbrales.configuracion(grupo) }
+            : (grupo === 'temperatura' ? {
+              bandasOperativas: {
+                soloSiVariable: 'temperature_850hPa',
+                bandas: [
+                  { desde: UMBRALES_850[0], hasta: UMBRALES_850[1], etiqueta: 'T850 · 20–24 °C', color: 'rgba(242,192,60,.13)' },
+                  { desde: UMBRALES_850[1], hasta: UMBRALES_850[2], etiqueta: 'T850 · 24–28 °C', color: 'rgba(231,138,51,.16)' },
+                  { desde: UMBRALES_850[2], hasta: 55, etiqueta: 'T850 ≥ 28 °C', color: 'rgba(219,81,69,.15)' }
+                ]
+              }
+            } : {})),
           tooltip: {
             ...opcionesComunes().plugins.tooltip,
             callbacks: {
@@ -251,6 +253,8 @@ window.MetVlcComparador = (() => {
       ['wind_gusts_10m', 'Rachas 10 m']
     ], 'Viento (km/h)', { beginAtZero: true }));
     crearGrafico('precipitacion', 'graficoPrecipitacion', graficoPrecipitacion(etiquetas));
+    window.MetVlcUmbrales?.actualizarLluvia(datos);
+    window.MetVlcUmbrales?.actualizarAvisos(datos);
 
     const esGlobal = estado.modelo === 'ncep_gfs_seamless';
     const comp = estado.comparacion || {};
@@ -284,6 +288,22 @@ window.MetVlcComparador = (() => {
       notaMasa.textContent = maxima + '. Las franjas T850 son orientativas: indican aire cálido,'
         + ' no confirman su origen sahariano ni constituyen umbrales oficiales.'
         + ' La identificación requiere anomalías estacionales y circulación/recorrido del aire.';
+    }
+    // La HR a 700 hPa se informa, sin asignar nivel de peligro de incendios.
+    const notaHr700 = document.getElementById('notaHumedad700');
+    if (notaHr700) {
+      const datos700 = (esGlobal
+        ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf]]
+        : [['AROME', comp.arome]]
+      ).map(([nombre, series]) => {
+        const serie = series?.relative_humidity_700hPa;
+        if (!datosValidos(serie)) return nombre + ': sin datos';
+        const minimo = Math.min(...serie.filter(v =>
+          v !== null && v !== undefined && Number.isFinite(Number(v))).map(Number));
+        return nombre + ': mínima ' + minimo.toLocaleString('es-ES', { maximumFractionDigits: 0 }) + ' %';
+      });
+      notaHr700.textContent = 'HR a 700 hPa (informativa): ' + datos700.join(' · ') +
+        '. La sequedad en niveles medios no equivale por sí sola a peligro de incendio.';
     }
     const notaTemp = document.getElementById('estadoTemp850');
     if (notaTemp) {

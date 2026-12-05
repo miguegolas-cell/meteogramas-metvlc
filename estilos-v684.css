@@ -706,3 +706,70 @@ th { border-bottom-color: rgba(255,255,255,.18); }
   .grafico-comparativo .lienzo { height: 440px; }
   .grafico-comparativo { padding: 11px; }
 }
+
+
+/* MetVlc 6.9.3 · umbrales configurables sin saturar los meteogramas */
+.meteo-controles-umbrales {
+  padding: 11px 13px;
+  margin: 0 0 13px;
+  border: 1px solid #d6e0e8;
+  border-radius: 12px;
+  background: #f9fbfd;
+}
+.interruptor-umbrales {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: .85rem;
+  font-weight: 750;
+  color: #23465d;
+  cursor: pointer;
+}
+.interruptor-umbrales input { width: 18px; height: 18px; accent-color: #1d6797; cursor: pointer; }
+.meteo-ajustes { margin-top: 7px; }
+.meteo-ajustes summary { width: fit-content; color: #276286; font-size: .79rem; cursor: pointer; }
+.meteo-ajustes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 9px;
+  margin: 12px 0 7px;
+}
+.meteo-ajustes-grid fieldset {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px 11px;
+  border: 1px solid #d7e3eb;
+  border-radius: 9px;
+}
+.meteo-ajustes-grid legend { padding: 0 5px; font-size: .77rem; font-weight: 750; color: #285671; }
+.meteo-ajustes-grid label { display: flex; justify-content: space-between; gap: 7px; align-items: center; font-size: .73rem; }
+.meteo-ajustes-grid input {
+  width: 69px;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid #b9c9d6;
+  border-radius: 6px;
+  background: #fff;
+  color: #23485f;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.meteo-nota-umbrales { font-size: .74rem; line-height: 1.5; color: #607688; margin: 7px 0 0; }
+.meteo-coincidencias {
+  padding: 13px 15px;
+  margin: 1px 0 12px;
+  border: 1px solid #d4dfe8;
+  border-left: 3px solid #5b8fab;
+  border-radius: 10px;
+  background: #fcfdff;
+}
+.meteo-coincidencias h3 { font-size: .97rem; margin: 0 0 7px; color: #254c66; }
+.meteo-coincidencias p { font-size: .83rem; line-height: 1.55; margin: 0 0 8px; }
+.meteo-coincidencias small { display: block; color: #667989; font-size: .72rem; line-height: 1.45; }
+@media (max-width: 760px) {
+  .meteo-ajustes-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .meteo-controles-umbrales { padding: 9px 10px; }
+  .meteo-coincidencias { padding: 10px 11px; }
+}

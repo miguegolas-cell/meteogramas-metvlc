@@ -1,3 +1,19 @@
+# MetVlc 6.9.3 · Umbrales meteorológicos configurables y coincidencias
+
+## Implementación
+
+- Franjas de fondo de baja opacidad para **HR a 2 m**: atención <30 % y muy seca <20 %. No se aplica esa clasificación a la HR a 700 hPa.
+- **Viento a 10 m**: bandas para viento sostenido ≥25 y ≥40 km/h; las rachas se señalan aparte mediante líneas discontinuas ≥40 y ≥60 km/h, para no mezclar los dos conceptos.
+- **DPV AROME**: franjas ≥2 y ≥3 kPa, siempre calculado con T2m y HR2m del AROME nativo y solo en el horizonte de AROME.
+- **Temperatura a 2 m**: franjas ≥30 y ≥35 °C, visibles al ocultar las curvas T850. Si T850 está activada conserva prioridad la clasificación térmica 20/24/28 °C ya existente; no se confunden ambos niveles.
+- Control «Mostrar franjas» activo por defecto. Panel plegable para modificar los diez umbrales exploratorios durante la sesión, con comprobación de rangos y del orden; las franjas se actualizan sin solicitar nuevos pronósticos ni alterar CAPE/CIN/LI.
+- **Precipitación**: GFS/ECMWF siguen comparándose mediante barras; se incluye un resumen de acumulados de las próximas 24 horas por modelo. La ausencia de lluvia NO se convierte automáticamente en alerta.
+- **Coincidencia orientativa a 48 h**: por cada modelo y hora, cuenta los tres grupos T2m ≥30 °C, HR2m <30 %, y viento sostenido ≥25 km/h **o** rachas ≥40 km/h. Indica número de horas con dos/tres factores coincidentes por modelo y primera hora detectada. GFS y ECMWF NO se combinan entre sí. El DPV AROME aparece como dato adicional independiente, no se mezcla en el cálculo de las coincidencias GFS/ECMWF.
+- Los límites son referencias de **atención meteorológica exploratoria**, no umbrales oficiales para declarar peligro forestal, ni sustituyen el IPIF de AEMET, las condiciones de los combustibles, los FFMC/DMC/DC o la información operativa de protección civil.
+- Se preservan Skew-T, CAPE nativo AROME, CIN/LI, PBL, observaciones, visor NDVI/NDMI y los códigos FFMC/DMC/DC.
+
+## Historial
+
 # Meteogramas MetVlc · v6.9.2
 
 ## Franjas térmicas a 850 hPa
