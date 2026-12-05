@@ -1,3 +1,15 @@
+# Meteogramas MetVlc · v6.9.2
+
+## Franjas térmicas a 850 hPa
+
+- Se añaden **bandas de fondo discretas solo a la gráfica de temperatura de 850 hPa**: 20–24 °C (aire cálido), 24–28 °C (muy cálido) y ≥28 °C (excepcionalmente cálido). Son rangos **orientativos y configurables**, no umbrales meteorológicos oficiales ni una detección de masas saharianas.
+- Las bandas aparecen únicamente mientras alguna de las curvas de T850 permanezca visible. Si se desmarcan ambas curvas de T850 desde la leyenda, desaparecen para que no se interpreten como umbrales de T2m o T500.
+- Se muestran los máximos previstos de T850 por modelo (GFS, ECMWF o AROME) y se advierte expresamente que **temperatura alta no demuestra origen sahariano**. Para identificarlo haría falta estudiar el flujo de aire, la evolución y las anomalías térmicas estacionales, y preferiblemente trayectorias.
+- Los niveles de 20/24/28 °C se han elegido como referencias gráficas exploratorias para episodios muy cálidos, no como una clasificación validada para todas las estaciones en la provincia de Valencia. AEMET caracteriza masas cálidas en 850 hPa y compara extremos con climatologías por mes y hora; para una identificación objetiva se necesita calibración.
+- Ningún cambio en las otras gráficas, los modelos disponibles, los cálculos de inestabilidad, el DPV AROME, los índices forestales o las observaciones.
+
+## Historial
+
 # Meteogramas MetVlc · v6.9.1
 
 ## Visibilidad de series, lluvia comparativa y DPV AROME
