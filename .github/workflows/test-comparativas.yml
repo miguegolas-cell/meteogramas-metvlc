@@ -8,6 +8,7 @@ on:
       - 'index.html'
       - 'estilos-v684.css'
       - 'tests/test_comparativas.js'
+      - 'tests/smoke_api_icon.py'
       - 'umbrales-v1.js'
       - 'tests/test_umbrales.js'
       - 'tests/smoke_api_comparativas.py'
@@ -50,3 +51,16 @@ jobs:
           python-version: '3.11'
       - name: Verificar consultas reales GFS, ECMWF y AROME
         run: python tests/smoke_api_comparativas.py
+
+  icon-eu:
+    # Comprobación puntual externa. El servidor puede responder 429; en ese
+    # caso el script explica que NO se ha podido confirmar la disponibilidad.
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validar API ICON-EU nativa con presión, viento y lluvia
+        run: python tests/smoke_api_icon.py
