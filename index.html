@@ -212,10 +212,14 @@
         <article class="grafico grafico-comparativo">
           <div class="titulo-grafico">
             <h3>1.1 Temperatura a 2 m, 850 hPa y 500 hPa</h3>
-            <p>Por defecto se muestran solo las temperaturas a 850 hPa. Pulsa las etiquetas de la leyenda para activar las de 2 m o 500 hPa. GFS continuo y ECMWF discontinuo.</p>
+            <p>Por defecto solo se muestra T850. Sus franjas suaves señalan aire cálido (20–24 °C), muy cálido (24–28 °C) y excepcionalmente cálido (≥28 °C) a título orientativo. GFS continuo y ECMWF discontinuo; activa las otras temperaturas desde la leyenda.</p>
           </div>
           <div class="lienzo"><canvas id="graficoTermico"></canvas></div>
           <p id="estadoTemp850" class="nota-variable" hidden></p>
+          <p id="notaMasa850" class="nota-variable" aria-live="polite">
+            Bandas orientativas exclusivas de T850: 20–24, 24–28 y ≥28 °C.
+            No identifican por sí solas el origen sahariano de una masa de aire.
+          </p>
         </article>
 
         <article class="grafico grafico-comparativo">
@@ -502,8 +506,8 @@
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-  <script src="app-v684.js?v=6.9.1"></script>
-  <script src="comparativas-v1.js?v=1.1.0"></script>
+  <script src="app-v684.js?v=6.9.2"></script>
+  <script src="comparativas-v1.js?v=1.2.0"></script>
   <script src="vegetacion-v1.js?v=1.0.0"></script>
 </body>
 </html>
