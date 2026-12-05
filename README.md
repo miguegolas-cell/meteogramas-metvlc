@@ -1,3 +1,19 @@
+# MetVlc 6.9.4 · Incorporación de ICON-EU del DWD
+
+## Tres pronósticos independientes en el modo de comparación
+
+- El selector **sigue teniendo solamente dos opciones**: «Comparativa · GFS + ECMWF + ICON-EU» y «AROME 2,5 km».
+- ICON-EU tiene una resolución nominal aproximada de **6,5 km**, con actualizaciones del DWD cada 3 horas y hasta **5 días**. Fuente: API de Open-Meteo para ICON, ruta \`/v1/dwd-icon\` con \`models=dwd_icon_eu\`, no ICON Global ni ICON Seamless.
+- Las gráficas horarias superponen GFS (línea continua), ECMWF IFS 0,25° (línea discontinua) e ICON-EU (línea punteada). Comparten color por variable: T a 2 m, 850 hPa y 500 hPa, HR a 2 m y 700 hPa, viento y rachas a 10 m. Por defecto siguen visibles solo **T850** y **HR2m** en sus respectivas gráficas, ahora con tres curvas.
+- La precipitación se muestra mediante tres barras comparativas por hora. La tarjeta de acumulados de 24 horas y los avisos de coincidencia consideran ICON como un modelo **separado**, sin fusionar sus valores con GFS o ECMWF.
+- Si el usuario selecciona un plazo mayor de 5 días, **ICON-EU termina en su propio horizonte**. Las horas sin pronóstico quedan como \`null\` y no se rellenan con ICON Global, GFS ni ECMWF. Las curvas GFS/ECMWF continúan hasta su propio plazo. Open-Meteo interpola algunos campos ICON tras ~78 horas (datos nativos cada tres horas), por lo que la resolución temporal efectiva no es siempre horaria a cinco días.
+- Si ICON no está disponible, los gráficos de GFS y ECMWF se mantienen y se muestra aviso de la fuente faltante; no se sustituye un modelo por otro.
+- El resumen operativo, la dirección del viento y otras variables no comparativas continúan con GFS como referencia en este modo. **DPV e inestabilidad permanecen exclusivamente en AROME** según la versión 6.9.3. No se modifican los índices forestales, las observaciones ni los perfiles Skew-T y hodógrafa.
+- Las pruebas automáticas verifican las tres consultas, la alineación por fecha/hora local, horizonte ICON de cinco días, líneas punteadas, lluvia y avisos. Prueba externa puntual separada con detección de HTTP 429 del proveedor.
+- **Licencias:** código abierto de ICON y acceso a los datos vía Open-Meteo no implican permisos ilimitados de uso de la API. Comprobar condiciones aplicables para usos comerciales o de alto tráfico.
+
+## Historial
+
 # MetVlc 6.9.3 · Umbrales meteorológicos configurables y coincidencias
 
 ## Implementación
