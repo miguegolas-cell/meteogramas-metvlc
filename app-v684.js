@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION_METVLC = '6.9.3';
+const VERSION_METVLC = '6.9.4';
 
 const CONFIG = {
   puntoInicial: { lat: 39.4699, lon: -0.3763, nombre: 'València' },
@@ -38,12 +38,12 @@ const CONFIG = {
     },
     ncep_gfs_seamless: {
       id: 'ncep_gfs_seamless',
-      nombre: 'Globales · GFS + ECMWF (resumen GFS)',
+      nombre: 'Comparativa · GFS + ECMWF + ICON-EU (resumen GFS)',
       corto: 'GFS',
       maxDias: 10,
       probPrecipitacion: true,
       variablesAvanzadas: ['lifted_index', 'convective_inhibition', 'boundary_layer_height'],
-      ayuda: 'Comparativa GFS y ECMWF IFS 0,25° (~25 km): colores por nivel y trazos por modelo. Resumen, precipitación, DPV y dirección: GFS como referencia; la inestabilidad conserva AROME.'
+      ayuda: 'Comparativa GFS, ECMWF IFS 0,25° (~25 km) e ICON-EU (~6,5 km, 5 días). Resumen y dirección: GFS; DPV e inestabilidad: AROME. La precipitación se compara entre los tres modelos.'
     },
     meteofrance_seamless: {
       id: 'meteofrance_seamless',
