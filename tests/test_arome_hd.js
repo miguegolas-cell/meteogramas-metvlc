@@ -81,4 +81,42 @@ assert(app.includes("temperature_2m: datos.hourly.temperature_2m"));
 assert(app.includes("relative_humidity_2m: datos.hourly.relative_humidity_2m"));
 assert(app.includes("aplicarDpvArome(datos, perfilAromeInestabilidad);"));
 
+// CAPE conserva solo los valores HD nativos; CIN/LI siempre quedan sin
+// datos, incluso si un objeto de prueba intentara inyectar valores de otros modelos.
+const startHd=app.indexOf('function aplicarIndicesInestabilidadHd(');
+const endHd=app.indexOf('\nfunction aplicarDpvArome(',startHd);
+assert(startHd>0 && endHd>startHd);
+const hdContext={
+  estado:{fuentesVariables:{}},
+  serieTieneDatos: serie=>serie.some(v=>v!=null && Number.isFinite(v)),
+  recalcularCapeDiarioArome: datos => {
+    datos._recalculado=true;
+    datos.daily.cape_max=datos.daily.time.map(dia=>{
+      const good=datos.hourly.time.map((t,i)=>t.slice(0,10)===dia?datos.hourly.cape[i]:null)
+        .filter(x=>x!=null);
+      return good.length ? Math.max(...good):null;
+    });
+  },
+  Number,Array,Object
+};
+vm.createContext(hdContext);
+vm.runInContext(app.slice(startHd,endHd),hdContext);
+const hdData={
+  hourly:{time:['2026-12-05T00:00','2026-12-05T01:00','2026-12-05T02:00'],
+    cape:[150, null, 0],
+    convective_inhibition:[-95,-80,-70], lifted_index:[-6,-6,-6]},
+  daily:{time:['2026-12-05'],cape_max:[999]}
+};
+vm.runInContext('aplicarIndicesInestabilidadHd',hdContext)(hdData);
+assert.deepEqual(Array.from(hdData.hourly.cape),[150,null,0]);
+assert.deepEqual(Array.from(hdData.hourly.cape_native_arome),[150,null,0]);
+assert.deepEqual(Array.from(hdData.hourly.convective_inhibition),[null,null,null]);
+assert.deepEqual(Array.from(hdData.hourly.lifted_index),[null,null,null]);
+assert.deepEqual(hdData.daily.cape_max,[150]);
+assert.equal(hdContext.estado.fuentesVariables.cape,'AROME HD 0,01° · CAPE nativo');
+assert(hdContext.estado.fuentesVariables.convective_inhibition.includes('sin perfil isobárico'));
+assert(hdContext.estado.fuentesVariables.lifted_index.includes('sin perfil isobárico'));
+assert(app.includes("esAromeHd ? Promise.resolve(null) : consultarPerfilSegunModelo"));
+assert(app.includes("esAromeHd ? Promise.resolve({}) : consultarApoyoGfs"));
+
 console.log('OK: AROME HD 48h propio, CAPE nativo; CIN/LI/perfil HD sin datos, sin sustitución por 2,5 km.');
