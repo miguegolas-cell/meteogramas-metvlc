@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION_METVLC = '6.9.1';
+const VERSION_METVLC = '6.9.2';
 
 const CONFIG = {
   puntoInicial: { lat: 39.4699, lon: -0.3763, nombre: 'València' },
@@ -91,6 +91,11 @@ const bandasOperativasPlugin = {
   id: 'bandasOperativas',
   beforeDraw(chart, _args, opciones) {
     if (!opciones?.bandas?.length || !chart.chartArea) return;
+    // Evitar franjas 850 hPa cuando solo se muestran T2m o T500.
+    // No afecta al plugin original de CAPE, CIN, LI y demás gráficos.
+    if (opciones.soloSiVariable && !chart.data.datasets.some((serie, i) =>
+      serie.metvlcVariable === opciones.soloSiVariable && chart.isDatasetVisible(i)
+    )) return;
     const { ctx, chartArea, scales } = chart;
     const escala = scales[opciones.eje || 'y'];
     if (!escala) return;

@@ -101,6 +101,17 @@ const C = context.window.MetVlcComparador;
   assert.equal(grafos.precipitacion.config.data.datasets[1].data[0],22);
   assert.equal(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden).length,2,
     'T 850 GFS y ECMWF visibles por defecto');
+  // Las bandas se interpretan únicamente sobre la temperatura de 850 hPa.
+  const bandas850 = grafos.termico.config.options.plugins.bandasOperativas;
+  assert.equal(bandas850.soloSiVariable, 'temperature_850hPa');
+  assert.deepEqual(Array.from(bandas850.bandas, banda => [banda.desde, banda.hasta]),
+    [[20,24],[24,28],[28,55]]);
+  assert.equal(grafos.humedad.config.options.plugins.bandasOperativas, undefined);
+  assert(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden)
+    .every(ds=>ds.metvlcVariable==='temperature_850hPa'));
+  assert(elementos.notaMasa850.textContent.includes('GFS máx.'));
+  assert(elementos.notaMasa850.textContent.includes('ECMWF máx.'));
+  assert(elementos.notaMasa850.textContent.includes('no confirman su origen sahariano'));
   assert(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden)
     .every(ds=>ds.label.startsWith('850 hPa')));
   assert.equal(grafos.humedad.config.data.datasets.filter(ds=>!ds.hidden).length,2,
@@ -134,6 +145,8 @@ const C = context.window.MetVlcComparador;
   assert.equal(grafos.precipitacion.config.data.datasets.length,1, 'AROME una sola precipitación');
   assert.equal(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden).length,1,
     'AROME: 850 hPa visible por defecto');
+  assert(elementos.notaMasa850.textContent.includes('AROME máx.'));
+  assert(!elementos.notaMasa850.textContent.includes('ECMWF máx.'));
   assert.equal(grafos.humedad.config.data.datasets.filter(ds=>!ds.hidden).length,1,
     'AROME: HR 2 m visible por defecto');
   assert(!grafos.termico.config.data.datasets.some(ds=>ds.borderDash.length),'AROME sin rayas ECMWF');
