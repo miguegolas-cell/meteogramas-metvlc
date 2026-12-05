@@ -36,7 +36,11 @@ jobs:
           node tests/test_comparativas.js
           node tests/test_umbrales.js
 
+  # La API pública de Open-Meteo limita solicitudes (HTTP 429); la integración
+  # con datos vivos se mantiene bajo ejecución manual, no bloquea cambios de UI.
+  # La CI de PR comprueba sintaxis, alineación horaria y lógica con mocks.
   api-modelos:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
