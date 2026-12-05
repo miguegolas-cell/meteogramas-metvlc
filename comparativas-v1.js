@@ -289,6 +289,22 @@ window.MetVlcComparador = (() => {
         + ' no confirman su origen sahariano ni constituyen umbrales oficiales.'
         + ' La identificación requiere anomalías estacionales y circulación/recorrido del aire.';
     }
+    // La HR a 700 hPa se informa, sin asignar nivel de peligro de incendios.
+    const notaHr700 = document.getElementById('notaHumedad700');
+    if (notaHr700) {
+      const datos700 = (esGlobal
+        ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf]]
+        : [['AROME', comp.arome]]
+      ).map(([nombre, series]) => {
+        const serie = series?.relative_humidity_700hPa;
+        if (!datosValidos(serie)) return nombre + ': sin datos';
+        const minimo = Math.min(...serie.filter(v =>
+          v !== null && v !== undefined && Number.isFinite(Number(v))).map(Number));
+        return nombre + ': mínima ' + minimo.toLocaleString('es-ES', { maximumFractionDigits: 0 }) + ' %';
+      });
+      notaHr700.textContent = 'HR a 700 hPa (informativa): ' + datos700.join(' · ') +
+        '. La sequedad en niveles medios no equivale por sí sola a peligro de incendio.';
+    }
     const notaTemp = document.getElementById('estadoTemp850');
     if (notaTemp) {
       notaTemp.hidden = false;
