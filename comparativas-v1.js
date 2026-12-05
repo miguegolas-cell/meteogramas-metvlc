@@ -10,6 +10,8 @@ window.MetVlcComparador = (() => {
     'relative_humidity_2m', 'relative_humidity_700hPa',
     'wind_speed_10m', 'wind_gusts_10m', 'precipitation'
   ];
+  // Franjas térmicas descriptivas, NO umbrales oficiales para diagnosticar Sahara.
+  const UMBRALES_850 = Object.freeze([20, 24, 28]);
   const COLORES_SERIES = Object.freeze({
     temperature_2m: '#de4c38',
     temperature_850hPa: '#904bbb',
@@ -140,6 +142,7 @@ window.MetVlcComparador = (() => {
         if (datosValidos(datos)) {
           const dataset = lineaComparativa(nombre, datos, variable, modelo);
           dataset.hidden = !visibleInicial(grupo, variable);
+          dataset.metvlcVariable = variable;
           datasets.push(dataset);
         }
       }
@@ -151,6 +154,16 @@ window.MetVlcComparador = (() => {
         ...opcionesComunes(etiquetas.length),
         plugins: {
           ...opcionesComunes().plugins,
+          ...(grupo === 'temperatura' ? {
+            bandasOperativas: {
+              soloSiVariable: 'temperature_850hPa',
+              bandas: [
+                { desde: UMBRALES_850[0], hasta: UMBRALES_850[1], etiqueta: 'T850 · 20–24 °C', color: 'rgba(242,192,60,.13)' },
+                { desde: UMBRALES_850[1], hasta: UMBRALES_850[2], etiqueta: 'T850 · 24–28 °C', color: 'rgba(231,138,51,.16)' },
+                { desde: UMBRALES_850[2], hasta: 55, etiqueta: 'T850 ≥ 28 °C', color: 'rgba(219,81,69,.15)' }
+              ]
+            }
+          } : {}),
           tooltip: {
             ...opcionesComunes().plugins.tooltip,
             callbacks: {
@@ -251,6 +264,24 @@ window.MetVlcComparador = (() => {
     const nodeAviso = document.getElementById('estadoComparacion');
     if (nodeAviso) nodeAviso.textContent = aviso;
 
+    // El panel informa de los máximos previstos sin afirmar procedencia sahariana.
+    const notaMasa = document.getElementById('notaMasa850');
+    if (notaMasa) {
+      const maxima = modelos.map(([nombre, series]) => {
+        const serie = series?.temperature_850hPa;
+        if (!datosValidos(serie)) return nombre + ': sin datos';
+        const valores = serie.filter(v => v != null && Number.isFinite(Number(v))).map(Number);
+        const maximo = Math.max(...valores);
+        const categoria = maximo >= 28 ? '≥ 28 °C'
+          : maximo >= 24 ? '≥ 24 °C'
+          : maximo >= 20 ? '≥ 20 °C' : '< 20 °C';
+        return nombre + ' máx. ' + maximo.toLocaleString('es-ES', { maximumFractionDigits: 1 })
+          + ' °C (' + categoria + ')';
+      }).join(' · ');
+      notaMasa.textContent = maxima + '. Las franjas T850 son orientativas: indican aire cálido,'
+        + ' no confirman su origen sahariano ni constituyen umbrales oficiales.'
+        + ' La identificación requiere anomalías estacionales y circulación/recorrido del aire.';
+    }
     const notaTemp = document.getElementById('estadoTemp850');
     if (notaTemp) {
       notaTemp.hidden = false;
@@ -267,5 +298,5 @@ window.MetVlcComparador = (() => {
     actualizarTiraDireccionViento(h.time, h.wind_direction_10m);
   }
 
-  return Object.freeze({ consultarGlobales, prepararArome, renderizar, datosValidos, serieAlineada, calcularDpvArome, visibleInicial });
+  return Object.freeze({ consultarGlobales, prepararArome, renderizar, datosValidos, serieAlineada, calcularDpvArome, visibleInicial, UMBRALES_850 });
 })();
