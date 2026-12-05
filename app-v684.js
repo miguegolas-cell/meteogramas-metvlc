@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION_METVLC = '6.9.2';
+const VERSION_METVLC = '6.9.3';
 
 const CONFIG = {
   puntoInicial: { lat: 39.4699, lon: -0.3763, nombre: 'València' },
@@ -90,34 +90,72 @@ const COLORES = {
 const bandasOperativasPlugin = {
   id: 'bandasOperativas',
   beforeDraw(chart, _args, opciones) {
-    if (!opciones?.bandas?.length || !chart.chartArea) return;
-    // Evitar franjas 850 hPa cuando solo se muestran T2m o T500.
-    // No afecta al plugin original de CAPE, CIN, LI y demás gráficos.
-    if (opciones.soloSiVariable && !chart.data.datasets.some((serie, i) =>
-      serie.metvlcVariable === opciones.soloSiVariable && chart.isDatasetVisible(i)
-    )) return;
+    if (!opciones || (!opciones.bandas?.length && !opciones.reglas?.length)
+        || !chart.chartArea) return;
+    if (opciones.meteoIndicativas &&
+        window.MetVlcUmbrales?.bandasActivas() === false) return;
     const { ctx, chartArea, scales } = chart;
     const escala = scales[opciones.eje || 'y'];
     if (!escala) return;
+    const visible = variable => chart.data.datasets.some((serie, i) =>
+      serie.metvlcVariable === variable && chart.isDatasetVisible(i)
+    );
+    // Retrocompatibilidad: bandas originales de CAPE, CIN, LI y T850.
+    if (opciones.soloSiVariable && !visible(opciones.soloSiVariable)) return;
+    const reglasVisibles = Array.isArray(opciones.reglas)
+      ? opciones.reglas.filter(regla => visible(regla.variable))
+      : [];
+    const grupos = opciones.prioridadUnica
+      ? reglasVisibles.slice(0, 1)
+      : reglasVisibles;
+    if (!opciones.reglas?.length && opciones.bandas?.length) {
+      grupos.push({ bandas: opciones.bandas, lineas: [] });
+    }
+    if (!grupos.length) return;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
+    ctx.rect(chartArea.left, chartArea.top,
+      chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
     ctx.clip();
-    opciones.bandas.forEach(banda => {
-      const y1 = escala.getPixelForValue(banda.desde);
-      const y2 = escala.getPixelForValue(banda.hasta);
-      const top = Math.min(y1, y2);
-      const alto = Math.abs(y2 - y1);
-      ctx.fillStyle = banda.color;
-      ctx.fillRect(chartArea.left, top, chartArea.right - chartArea.left, alto);
-      if (alto > 18 && banda.etiqueta) {
-        ctx.fillStyle = banda.texto || 'rgba(35,55,70,.72)';
-        ctx.font = '600 10px Inter, system-ui, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(banda.etiqueta, chartArea.right - 7, top + alto / 2);
+    for (const grupo of grupos) {
+      for (const banda of grupo.bandas || []) {
+        const y1 = escala.getPixelForValue(banda.desde);
+        const y2 = escala.getPixelForValue(banda.hasta);
+        const top = Math.min(y1, y2);
+        const alto = Math.abs(y2 - y1);
+        ctx.fillStyle = banda.color;
+        ctx.fillRect(chartArea.left, top, chartArea.right - chartArea.left, alto);
+        if (alto > 18 && banda.etiqueta && top < chartArea.bottom &&
+            top + alto > chartArea.top) {
+          ctx.fillStyle = banda.texto || 'rgba(35,55,70,.72)';
+          ctx.font = '600 10px Inter, system-ui, sans-serif';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          const etiquetaY = Math.max(chartArea.top + 10,
+            Math.min(chartArea.bottom - 10, top + alto / 2));
+          ctx.fillText(banda.etiqueta, chartArea.right - 7, etiquetaY);
+        }
       }
-    });
+      for (const linea of grupo.lineas || []) {
+        const y = escala.getPixelForValue(linea.valor);
+        if (y < chartArea.top || y > chartArea.bottom) continue;
+        ctx.save();
+        ctx.beginPath();
+        ctx.strokeStyle = linea.color || 'rgba(170,90,54,.7)';
+        ctx.lineWidth = 1.15;
+        ctx.setLineDash([5, 5]);
+        ctx.moveTo(chartArea.left, y);
+        ctx.lineTo(chartArea.right, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = linea.color || 'rgba(140,72,48,.85)';
+        ctx.font = '600 10px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(linea.etiqueta || '', chartArea.left + 6, y - 3);
+        ctx.restore();
+      }
+    }
     ctx.restore();
   }
 };
@@ -145,6 +183,7 @@ function iniciar() {
   configurarChart();
   iniciarMapa();
   enlazarEventos();
+  window.MetVlcUmbrales?.iniciar();
   ajustarPeriodosAlModelo();
   cargarLimiteProvincia();
   consultarPrediccion(CONFIG.puntoInicial.lat, CONFIG.puntoInicial.lon, CONFIG.puntoInicial.nombre);
@@ -1134,6 +1173,10 @@ function actualizarGraficos(datos) {
       },
       options: {
         ...comunes,
+        plugins: {
+          ...comunes.plugins,
+          bandasOperativas: window.MetVlcUmbrales?.configuracion('dpv')
+        },
         scales: {
           x: escalaX(),
           y: { beginAtZero: true, title: { display: true, text: 'DPV (kPa)' } }
