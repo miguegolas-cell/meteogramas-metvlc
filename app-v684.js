@@ -422,6 +422,12 @@ async function consultarPrediccion(lat, lon, nombre) {
     }
     const datos = await respuesta.json();
     validarRespuesta(datos);
+    if (modelo.id === CONFIG.modeloAromeHd &&
+        !['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m',
+          'wind_gusts_10m', 'precipitation']
+          .every(variable => serieTieneDatos(datos.hourly[variable]))) {
+      throw new Error('AROME HD no ofrece datos de superficie válidos en estas coordenadas. No se sustituye por AROME 2,5 km ni ARPEGE.');
+    }
     if (consultaId !== estado.consultaId) return;
 
     // Guardamos ya el punto y la elevación actual para que los cálculos termodinámicos
@@ -462,7 +468,17 @@ async function consultarPrediccion(lat, lon, nombre) {
       estado.fuentesVariables.temperature_850hPa = serieTieneDatos(serie850)
         ? 'AROME France 2,5 km (perfil)' : 'AROME 2,5 km no disponible';
     }
-    aplicarIndicesInestabilidadArome(datos, perfilAromeInestabilidad);
+    if (modelo.id === CONFIG.modeloAromeHd &&
+        perfilAromeInestabilidad?.elevation != null &&
+        Number.isFinite(Number(perfilAromeInestabilidad.elevation))) {
+      // Los diagnósticos verticales se calculan con la elevación de la malla
+      // AROME 2,5 km, no con la elevación de superficie HD, que puede diferir.
+      aplicarIndicesInestabilidadArome(
+        { ...datos, elevation: Number(perfilAromeInestabilidad.elevation) },
+        perfilAromeInestabilidad);
+    } else {
+      aplicarIndicesInestabilidadArome(datos, perfilAromeInestabilidad);
+    }
     // La opción HD calcula el DPV con sus PROPIAS T2m y HR2m, hora a hora.
     // En modo Globales y AROME 2,5 km se preserva el perfil AROME 2,5 km.
     if (modelo.id === CONFIG.modeloAromeHd) {
