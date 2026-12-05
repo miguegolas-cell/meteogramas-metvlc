@@ -34,6 +34,24 @@ jobs:
           python -m unittest discover -s tests -p test_vegetacion_ffmc.py -v
       - name: Obtener FFMC, DMC, DC de EFFIS y validar
         run: python scripts/publicar_ffmc_dmc_dc.py
+      - name: Comprobar rango y distribución de códigos reales
+        run: |
+          python - <<'PY'
+          import gzip, json, numpy as np
+          from pathlib import Path
+          folder = Path("datos/combustibles")
+          meta = json.loads((folder / "manifest.json").read_text())
+          for code in ("ffmc", "dmc", "dc"):
+              path = folder / meta["archivos"][code]
+              vals = np.frombuffer(gzip.decompress(path.read_bytes()), dtype="<f4")
+              assert len(vals) == meta["width"] * meta["height"]
+              vals = vals[np.isfinite(vals)]
+              assert len(vals) >= 100
+              p5, p50, p95 = np.percentile(vals, [5, 50, 95])
+              print(f"{code}: p5={p5:.2f} mediana={p50:.2f} p95={p95:.2f}; válidos={len(vals)}")
+              if code == "ffmc" and not 20 <= p50 <= 101:
+                  raise SystemExit("FFMC improbable: comprobar que la capa EFFIS no sea una clasificación")
+          PY
       - name: Publicar valores y metadatos de forma conjunta
         run: |
           git config user.name "github-actions[bot]"
