@@ -16,15 +16,15 @@ assert.deepEqual(seleccion,[
 assert(html.includes('AROME HD · 1,3 km (48 h)'));
 assert(html.includes('malla API ~1,5 km'));
 assert(html.includes('DPV calculado hora a hora'));
-assert(html.includes('app-v684.js?v=6.9.5'));
-assert(html.includes('comparativas-v1.js?v=1.5.0'));
+assert(html.includes('app-v684.js?v=6.9.6'));
+assert(html.includes('comparativas-v1.js?v=1.6.0'));
 assert(html.includes('umbrales-v1.js?v=1.2.0'));
 const required=[
   'const esHd = modelo.id === CONFIG.modeloAromeHd',
   "const url = new URL(esArome || esHd ? CONFIG.apiPerfilArome : CONFIG.apiForecast)",
-  "if (esHd) hourly.splice(hourly.indexOf('cape'), 1)",
+  "// AROME HD publica CAPE nativo; no necesita un perfil 2,5 km.",
   "if (esHd) daily.splice(daily.indexOf('cape_max'), 1)",
-  "datos.hourly.temperature_850hPa = serie850",
+  "datos.hourly.temperature_850hPa = [...vacio]",
   "modelo.id === CONFIG.modeloAromeHd",
   "applyIndicesInestabilidadArome", // handled separately below
 ];
@@ -32,9 +32,9 @@ for(const token of required.filter(t=>t!=='applyIndicesInestabilidadArome')){
   assert(app.includes(token),'Missing required HD logic: '+token);
 }
 assert(app.includes("aplicarIndicesInestabilidadArome("));
-assert(app.includes("perfilAromeInestabilidad.elevation"));
+assert(app.includes("aplicarIndicesInestabilidadHd(datos)"));
 assert(app.includes("No se sustituye por AROME 2,5 km ni ARPEGE."));
-assert(app.includes("window.MetVlcComparador.serieAlineada("));
+assert(!app.includes("const serie850 = window.MetVlcComparador.serieAlineada("));
 
 const configSrc=app.slice(app.indexOf('const CONFIG ='),app.indexOf('\nconst COLORES ='));
 const urlSrc=app.slice(app.indexOf('function construirUrlForecast('),
@@ -54,7 +54,7 @@ assert.equal(u.pathname,'/v1/meteofrance');
 assert.equal(u.searchParams.get('models'),'meteofrance_arome_france_hd');
 assert.equal(u.searchParams.get('forecast_days'),'2');
 assert.equal(u.searchParams.get('timezone'),'Europe/Madrid');
-assert(!u.searchParams.get('hourly').split(',').includes('cape'));
+assert(u.searchParams.get('hourly').split(',').includes('cape'), 'CAPE HD nativo en la API');
 assert(!u.searchParams.get('daily').split(',').includes('cape_max'));
 for(const k of ['temperature_2m','relative_humidity_2m','dew_point_2m',
   'vapour_pressure_deficit','wind_speed_10m','wind_gusts_10m','precipitation']){
@@ -68,10 +68,10 @@ assert(lowUrl.searchParams.get('hourly').split(',').includes('cape'));
 assert(lowUrl.searchParams.get('daily').split(',').includes('cape_max'));
 const hdProfile=vm.runInContext(
   "obtenerConfiguracionPerfil(CONFIG.modelos.meteofrance_arome_france_hd)",sandbox);
-assert.equal(hdProfile.id,'arome');
+assert.equal(hdProfile.id,'arome_hd');
 assert.equal(hdProfile.maxDias,2);
-assert(hdProfile.nombre.includes('2,5 km'));
-assert(hdProfile.motivo.includes('perfil complementario'));
+assert(hdProfile.nombre.includes('perfil isobárico no distribuido'));
+assert(hdProfile.motivo.includes('no se utiliza AROME 2,5 km'));
 const lowProfile=vm.runInContext(
   "obtenerConfiguracionPerfil(CONFIG.modelos.meteofrance_seamless)",sandbox);
 assert.equal(lowProfile.id,'arome');
@@ -81,4 +81,4 @@ assert(app.includes("temperature_2m: datos.hourly.temperature_2m"));
 assert(app.includes("relative_humidity_2m: datos.hourly.relative_humidity_2m"));
 assert(app.includes("aplicarDpvArome(datos, perfilAromeInestabilidad);"));
 
-console.log('OK: selector con 3 modelos; AROME HD 48h propio, CAPE y perfiles AROME 2,5; DPV HD nativo.');
+console.log('OK: AROME HD 48h propio, CAPE nativo; CIN/LI/perfil HD sin datos, sin sustitución por 2,5 km.');
