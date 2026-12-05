@@ -1276,7 +1276,9 @@ function actualizarGraficos(datos) {
   crearGraficoOpcional({
     clave: 'pbl', canvasId: 'graficoPbl', estadoId: 'sinDatosPbl', etiquetas,
     datos: h.boundary_layer_height, etiqueta: `Altura PBL · ${estado.fuentesVariables.boundary_layer_height || modelo.corto}`, color: COLORES.pbl, tipo: 'line', unidad: 'm',
-    mensaje: 'No se ha podido obtener altura de la PBL del modelo principal ni del apoyo GFS.'
+    mensaje: estado.modelo === CONFIG.modeloAromeHd
+      ? 'PBL de AROME HD no disponible en la distribución pública. No se usa un modelo distinto.'
+      : 'No se ha podido obtener altura de la PBL del modelo principal ni del apoyo GFS.'
   });
 }
 
