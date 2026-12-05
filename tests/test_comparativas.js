@@ -94,7 +94,7 @@ const C = context.window.MetVlcComparador;
   assert.equal(grafos.humedad.config.data.datasets.length,4,'2 alturas x 2 modelos');
   assert.equal(grafos.viento.config.data.datasets.length,4,'2 variables x 2 modelos');
   assert.equal(grafos.precipitacion.config.data.datasets.length,2,'2 barras para comparar lluvia');
-  assert.deepEqual(grafos.precipitacion.config.data.datasets.map(ds=>ds.label),[
+  assert.deepEqual(Array.from(grafos.precipitacion.config.data.datasets, ds=>ds.label),[
     'Precipitación · GFS','Precipitación · ECMWF'
   ]);
   assert.equal(grafos.precipitacion.config.data.datasets[0].data[0],10);
