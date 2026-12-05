@@ -13,6 +13,9 @@ const valores = [...opts[0][1].matchAll(/<option value="([^"]+)"/g)].map(x => x[
 assert.deepEqual(valores, ['ncep_gfs_seamless', 'meteofrance_seamless']);
 assert(html.includes('value="2">48 horas</option>'));
 assert(html.includes('id="graficoHumedad"'));
+assert(html.includes('id="sinDatosDpv"'));
+assert(html.includes('Precipitación comparativa'));
+assert(html.includes('DPV calculado exclusivamente'));
 assert(html.includes('comparativas-v1.js'));
 for (const id of ['graficoTermico', 'graficoViento', 'graficoCape', 'graficoCin', 'graficoLi', 'graficoPbl']) {
   assert(html.includes('id="' + id + '"'), 'Se conserva ' + id);
@@ -21,11 +24,18 @@ assert(app.includes("consultarPerfilArome(lat, lon"), 'Se conserva consulta AROM
 assert(app.includes("aplicarIndicesInestabilidadArome(datos, perfilAromeInestabilidad)"));
 assert(app.includes("const url = new URL(esArome ? CONFIG.apiPerfilArome : CONFIG.apiForecast)"));
 assert(app.includes("parametros.models = esArome ? CONFIG.modeloPerfilArome : modelo.id"));
+assert(app.includes("aplicarDpvArome(datos, perfilAromeInestabilidad)"),
+  'El DPV usa el mismo perfil AROME que la inestabilidad');
+assert(!app.includes("barras('Precipitación mm'"), 'No mantener la precipitación GFS aislada');
+assert(app.includes("datos.hourly.vapour_pressure_deficit = calculado.dpv"));
+assert(app.includes("datos.daily.vapour_pressure_deficit_max = datos.daily.time.map"));
+assert(app.includes("recortarVentanaSerie(etiquetas, h.vapour_pressure_deficit)"));
+assert(!app.includes("relleno('DPV kPa', h.vapour_pressure_deficit"), 'No mostrar DPV de los globales');
 
 const tiempos = ['2026-12-05T00:00', '2026-12-05T01:00'];
 const nombres = [
   'temperature_2m', 'temperature_850hPa', 'temperature_500hPa',
-  'relative_humidity_2m', 'relative_humidity_700hPa', 'wind_speed_10m', 'wind_gusts_10m'
+  'relative_humidity_2m', 'relative_humidity_700hPa', 'wind_speed_10m', 'wind_gusts_10m', 'precipitation'
 ];
 const descModelos = ['ncep_gfs_seamless', 'ecmwf_ifs025'];
 const llamadas = [];
@@ -83,6 +93,21 @@ const C = context.window.MetVlcComparador;
   assert.equal(grafos.termico.config.data.datasets.length,6,'3 alturas x 2 modelos');
   assert.equal(grafos.humedad.config.data.datasets.length,4,'2 alturas x 2 modelos');
   assert.equal(grafos.viento.config.data.datasets.length,4,'2 variables x 2 modelos');
+  assert.equal(grafos.precipitacion.config.data.datasets.length,2,'2 barras para comparar lluvia');
+  assert.deepEqual(grafos.precipitacion.config.data.datasets.map(ds=>ds.label),[
+    'Precipitación · GFS','Precipitación · ECMWF'
+  ]);
+  assert.equal(grafos.precipitacion.config.data.datasets[0].data[0],10);
+  assert.equal(grafos.precipitacion.config.data.datasets[1].data[0],22);
+  assert.equal(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden).length,2,
+    'T 850 GFS y ECMWF visibles por defecto');
+  assert(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden)
+    .every(ds=>ds.label.startsWith('850 hPa')));
+  assert.equal(grafos.humedad.config.data.datasets.filter(ds=>!ds.hidden).length,2,
+    'HR 2 m GFS y ECMWF visibles por defecto');
+  assert(grafos.humedad.config.data.datasets.filter(ds=>!ds.hidden)
+    .every(ds=>ds.label.startsWith('Superficie (2 m)')));
+  assert.equal(grafos.viento.config.data.datasets.filter(ds=>ds.hidden).length,0);
   assert(grafos.termico.config.data.datasets.some(ds=>ds.label==='500 hPa · ECMWF'&&ds.borderDash.length));
   assert(grafos.viento.config.data.datasets.some(ds=>ds.label==='Rachas 10 m · GFS'&&!ds.borderDash.length));
   assert(!Object.hasOwn(grafos,'cape'),'La inestabilidad no se reconstruye');
@@ -93,7 +118,7 @@ const C = context.window.MetVlcComparador;
   estado.modelo='meteofrance_seamless';
   const base = {hourly:{
     time:tiempos,temperature_2m:[19,18],temperature_850hPa:[99,99],
-    relative_humidity_2m:[71,72],wind_speed_10m:[14,13],
+    relative_humidity_2m:[71,72],precipitation:[0.5,2],wind_speed_10m:[14,13],
     wind_gusts_10m:[25,27],wind_direction_10m:[220,225]
   }};
   const perfil = {hourly:{
@@ -106,6 +131,32 @@ const C = context.window.MetVlcComparador;
   assert.equal(grafos.termico.config.data.datasets[1].data[0],-1,'No usa T850 del apoyo GFS');
   assert.equal(grafos.humedad.config.data.datasets.length,2);
   assert.equal(grafos.viento.config.data.datasets.length,2);
+  assert.equal(grafos.precipitacion.config.data.datasets.length,1, 'AROME una sola precipitación');
+  assert.equal(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden).length,1,
+    'AROME: 850 hPa visible por defecto');
+  assert.equal(grafos.humedad.config.data.datasets.filter(ds=>!ds.hidden).length,1,
+    'AROME: HR 2 m visible por defecto');
   assert(!grafos.termico.config.data.datasets.some(ds=>ds.borderDash.length),'AROME sin rayas ECMWF');
-  console.log('OK: 2 opciones, dos consultas, alineación horaria, 3 comparativas e inestabilidad intacta');
+
+  // DPV calculado de T/HR de AROME, sin convertir null a cero ni GFS a AROME.
+  const formula = (t, rh) =>
+    0.6108 * Math.exp(17.27 * t / (t + 237.3)) * (1 - rh / 100);
+  const aromeDpv = C.calcularDpvArome({
+    hourly: {
+      time: tiempos, temperature_2m:[30,20],
+      relative_humidity_2m:[30,100]
+    }
+  }, [...tiempos,'2026-12-05T02:00']);
+  assert(Math.abs(aromeDpv.dpv[0] - formula(30,30)) < 1e-8);
+  assert.equal(aromeDpv.dpv[1],0, 'HR 100% significa DPV 0');
+  assert.equal(aromeDpv.dpv[2],null, 'Fuera del horizonte AROME = sin datos');
+  const sinTemp = C.calcularDpvArome({
+    hourly:{time:tiempos,temperature_2m:[null,25],relative_humidity_2m:[55,null]}
+  },tiempos);
+  assert.equal(sinTemp.dpv[0],null);
+  assert.equal(sinTemp.dpv[1],null);
+  const noPerfil = C.calcularDpvArome(null, tiempos);
+  assert.deepEqual(Array.from(noPerfil.dpv), [null,null], 'Sin perfil AROME, no usar GFS');
+
+  console.log('OK: 2 opciones, cuatro gráficas comparativas, 850 hPa/HR2m visibles y DPV solo AROME; inestabilidad intacta');
 })().catch(err=>{console.error(err);process.exitCode=1;});
