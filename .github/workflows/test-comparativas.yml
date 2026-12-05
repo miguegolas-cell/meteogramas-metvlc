@@ -1,0 +1,43 @@
+name: Verificar comparativa GFS ECMWF y AROME
+
+on:
+  pull_request:
+    paths:
+      - 'app-v684.js'
+      - 'comparativas-v1.js'
+      - 'index.html'
+      - 'estilos-v684.css'
+      - 'tests/test_comparativas.js'
+      - 'tests/smoke_api_comparativas.py'
+      - '.github/workflows/test-comparativas.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ui-y-datos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validar sintaxis JavaScript
+        run: |
+          node --check app-v684.js
+          node --check comparativas-v1.js
+          node --check vegetacion-v1.js
+      - name: Comprobar dos opciones y series de las tres gráficas
+        run: node tests/test_comparativas.js
+
+  api-modelos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verificar consultas reales GFS, ECMWF y AROME
+        run: python tests/smoke_api_comparativas.py

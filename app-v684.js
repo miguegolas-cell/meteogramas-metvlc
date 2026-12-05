@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION_METVLC = '6.8.4';
+const VERSION_METVLC = '6.9.0';
 
 const CONFIG = {
   puntoInicial: { lat: 39.4699, lon: -0.3763, nombre: 'València' },
@@ -38,21 +38,21 @@ const CONFIG = {
     },
     ncep_gfs_seamless: {
       id: 'ncep_gfs_seamless',
-      nombre: 'GFS · 13 km',
+      nombre: 'Globales · GFS + ECMWF (resumen GFS)',
       corto: 'GFS',
       maxDias: 10,
       probPrecipitacion: true,
       variablesAvanzadas: ['lifted_index', 'convective_inhibition', 'boundary_layer_height'],
-      ayuda: 'NOAA GFS a ~13 km para variables de superficie; los campos en niveles de presión son más gruesos (~25 km).'
+      ayuda: 'Comparativa GFS y ECMWF IFS 0,25° (~25 km): colores por nivel y trazos por modelo. Resumen, precipitación, DPV y dirección: GFS como referencia; la inestabilidad conserva AROME.'
     },
     meteofrance_seamless: {
       id: 'meteofrance_seamless',
-      nombre: 'AROME/ARPEGE · 2,5–11 km',
-      corto: 'AROME/ARPEGE',
-      maxDias: 3,
+      nombre: 'AROME France · 2,5 km',
+      corto: 'AROME',
+      maxDias: 2,
       probPrecipitacion: false,
       variablesAvanzadas: [],
-      ayuda: 'Serie Météo-France: AROME 2,5 km cuando está disponible y ARPEGE Europe ~11 km como continuación. En esta interfaz se limita a 72 horas.'
+      ayuda: 'AROME France nativo de 2,5 km (hasta 48 horas). No mezcla con ARPEGE. La inestabilidad continúa utilizando el mismo perfil AROME.'
     }
   }
 };
@@ -128,7 +128,9 @@ const estado = {
   perfilSkewT: null,
   fuentesVariables: {},
   modelo: 'best_match',
-  observaciones: null
+  observaciones: null,
+  comparacion: null,
+  consultaId: 0
 };
 
 const $ = (id) => document.getElementById(id);
@@ -339,6 +341,7 @@ function usarUbicacion() {
 }
 
 async function consultarPrediccion(lat, lon, nombre) {
+  const consultaId = ++estado.consultaId;
   const modelo = obtenerModeloSeleccionado();
   const dias = Math.min(Number($('periodo').value || 7), modelo.maxDias);
   ocultarAviso();
@@ -363,6 +366,7 @@ async function consultarPrediccion(lat, lon, nombre) {
     }
     const datos = await respuesta.json();
     validarRespuesta(datos);
+    if (consultaId !== estado.consultaId) return;
 
     // Guardamos ya el punto y la elevación actual para que los cálculos termodinámicos
     // de AROME no reutilicen el estado de la consulta anterior.
@@ -376,8 +380,12 @@ async function consultarPrediccion(lat, lon, nombre) {
       consultarPerfilSegunModelo(lat, lon, dias, modelo),
       perfilPrincipalEsArome
         ? Promise.resolve(null)
-        : consultarPerfilArome(lat, lon, Math.min(2, dias))
+        : consultarPerfilArome(lat, lon, Math.min(2, dias)),
+      modelo.id === 'ncep_gfs_seamless'
+        ? window.MetVlcComparador.consultarGlobales(lat, lon, dias, datos.hourly.time)
+        : Promise.resolve(null)
     ]);
+    if (consultaId !== estado.consultaId) return;
 
     const datosAvanzados = consultas[0].status === 'fulfilled' ? consultas[0].value : {};
     const apoyoGfs = consultas[1].status === 'fulfilled' ? consultas[1].value : {};
@@ -394,6 +402,11 @@ async function consultarPrediccion(lat, lon, nombre) {
     estado.datos = datos;
     estado.perfilSkewT = perfilSkewT;
     estado.modelo = modelo.id;
+    estado.comparacion = modelo.id === 'ncep_gfs_seamless'
+      ? (consultas[4].status === 'fulfilled'
+        ? consultas[4].value
+        : { gfs: null, ecmwf: null, errores: ['No se han podido consultar los modelos globales.'] })
+      : window.MetVlcComparador.prepararArome(datos, perfilSkewT);
 
     actualizarEstadoVariablesAvanzadas(datos, modelo);
     actualizarCabeceraPunto(datos, modelo);
@@ -407,16 +420,20 @@ async function consultarPrediccion(lat, lon, nombre) {
     estado.marcador.setLatLng([lat, lon]);
     setEstadoApi(`${modelo.corto} actualizado · v${VERSION_METVLC}`);
   } catch (error) {
-    console.error(error);
-    mostrarAviso(`No se ha podido cargar la predicción. ${error.message || ''}`);
-    setEstadoApi('Error al consultar');
+    if (consultaId === estado.consultaId) {
+      console.error(error);
+      mostrarAviso(`No se ha podido cargar la predicción. ${error.message || ''}`);
+      setEstadoApi('Error al consultar');
+    }
   } finally {
-    mostrarCargando(false);
+    if (consultaId === estado.consultaId) mostrarCargando(false);
   }
 }
 
 function construirUrlForecast(lat, lon, dias, modelo) {
-  const url = new URL(CONFIG.apiForecast);
+  // AROME debe ser el modelo nativo 2,5 km, no la serie seamless que prolonga con ARPEGE.
+  const esArome = modelo.id === 'meteofrance_seamless';
+  const url = new URL(esArome ? CONFIG.apiPerfilArome : CONFIG.apiForecast);
   const hourly = [
     'temperature_2m', 'relative_humidity_2m', 'dew_point_2m', 'vapour_pressure_deficit',
     'precipitation', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'cape'
@@ -443,7 +460,9 @@ function construirUrlForecast(lat, lon, dias, modelo) {
   };
   // En "Mejor ajuste" Open-Meteo selecciona el modelo automáticamente;
   // no debe enviarse un identificador de modelo ficticio.
-  if (modelo.id !== 'best_match') parametros.models = modelo.id;
+  if (modelo.id !== 'best_match') {
+    parametros.models = esArome ? CONFIG.modeloPerfilArome : modelo.id;
+  }
   url.search = new URLSearchParams(parametros);
   return url;
 }
@@ -986,7 +1005,9 @@ function actualizarCabeceraPunto(datos, modelo) {
   $('altitud').textContent = `Altitud del modelo: ${redondear(datos.elevation, 0)} m`;
   $('modeloTexto').textContent = `Modelo: ${modelo.nombre}`;
   $('modeloFuente').textContent = modelo.nombre;
-  $('periodoTexto').textContent = `Próximos ${$('periodo').value === '3' ? '3 días' : `${$('periodo').value} días`} · Hora local peninsular`;
+  const plazo = $('periodo').value === '2' ? '48 horas'
+    : $('periodo').value === '3' ? '3 días' : `${$('periodo').value} días`;
+  $('periodoTexto').textContent = `Próximos ${plazo} · Hora local peninsular`;
 }
 
 function actualizarResumen(datos) {
@@ -1048,61 +1069,9 @@ function actualizarGraficos(datos) {
   const comunes = opcionesComunes(etiquetas.length);
   const modelo = CONFIG.modelos[estado.modelo] || CONFIG.modelos.best_match;
 
-  const temperatura850Disponible = serieTieneDatos(h.temperature_850hPa);
-  $('estadoTemp850').hidden = false;
-  $('estadoTemp850').textContent = temperatura850Disponible
-    ? 'La temperatura a 850 hPa se muestra siempre con NOAA GFS, aunque el modelo principal seleccionado sea otro.'
-    : 'No ha sido posible obtener la temperatura a 850 hPa desde NOAA GFS.';
-
-  crearGrafico('termico', 'graficoTermico', {
-    type: 'line',
-    data: {
-      labels: etiquetas,
-      datasets: [
-        linea('Temperatura 2 m °C', h.temperature_2m, COLORES.temperatura, 'y'),
-        ...(temperatura850Disponible
-          ? [linea('Temperatura 850 hPa · GFS °C', h.temperature_850hPa, COLORES.temperatura850, 'y', 2, true)]
-          : []),
-        linea('Punto de rocío °C', h.dew_point_2m, COLORES.rocio, 'y'),
-        linea('Humedad %', h.relative_humidity_2m, COLORES.humedad, 'y1', 1.8)
-      ]
-    },
-    options: {
-      ...comunes,
-      scales: {
-        x: escalaX(),
-        y: { position: 'left', title: { display: true, text: 'Temperatura (°C)' } },
-        y1: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: 'Humedad (%)' } }
-      }
-    }
-  });
-
-  crearGrafico('viento', 'graficoViento', {
-    type: 'line',
-    data: {
-      labels: etiquetas,
-      datasets: [
-        relleno('Viento km/h', h.wind_speed_10m, COLORES.viento, 'y'),
-        linea('Rachas km/h', h.wind_gusts_10m, COLORES.racha, 'y', 2)
-      ]
-    },
-    options: {
-      ...comunes,
-      plugins: {
-        ...comunes.plugins,
-        tooltip: {
-          callbacks: {
-            afterBody: (items) => {
-              const i = items[0].dataIndex;
-              return `Dirección: ${rumbo(h.wind_direction_10m[i])} (${redondear(h.wind_direction_10m[i], 0)}°)`;
-            }
-          }
-        }
-      },
-      scales: { x: escalaX(), y: { beginAtZero: true, title: { display: true, text: 'km/h' } } }
-    }
-  });
-  actualizarTiraDireccionViento(h.time, h.wind_direction_10m);
+  // Solo se reemplazan temperatura, humedad y viento.
+  // Las gráficas de precipitación, DPV e inestabilidad conservan su implementación.
+  window.MetVlcComparador.renderizar(datos);
 
   crearGrafico('precipitacion', 'graficoPrecipitacion', {
     type: 'bar',
