@@ -8,6 +8,7 @@ on:
       - 'index.html'
       - 'estilos-v684.css'
       - 'tests/test_comparativas.js'
+      - 'tests/test_arome_hd.js'
       - 'tests/smoke_api_icon.py'
       - 'tests/smoke_api_arome_hd.py'
       - 'umbrales-v1.js'
@@ -37,6 +38,7 @@ jobs:
         run: |
           node tests/test_comparativas.js
           node tests/test_umbrales.js
+          node tests/test_arome_hd.js
 
   # La API pública de Open-Meteo limita solicitudes (HTTP 429); la integración
   # con datos vivos se mantiene bajo ejecución manual, no bloquea cambios de UI.
