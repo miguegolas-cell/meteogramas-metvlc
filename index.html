@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="estilos-v684.css?v=6.8.4">
+  <link rel="stylesheet" href="vegetacion-v1.css?v=1.0.0">
 </head>
 <body>
   <header class="cabecera">
@@ -96,6 +97,67 @@
           Selecciona un punto para generar el resumen meteorológico.
         </div>
       </article>
+    </section>
+
+    <section class="panel vegetacion-panel" aria-label="Índices numéricos de vegetación y sequedad">
+      <div class="cabecera-panel cabecera-vegetacion">
+        <div>
+          <p class="etiqueta">CONDICIONES FORESTALES</p>
+          <h2>Vegetación y sequedad de los combustibles</h2>
+          <p class="descripcion-seccion">Valores numéricos de la celda que contiene el punto seleccionado. Sin nuevas imágenes ni mapas.</p>
+        </div>
+        <span class="vegetacion-coordenadas" id="veg-coordenadas">—</span>
+      </div>
+      <div class="vegetacion-bloques">
+        <div>
+          <h3>Índices satelitales de vegetación</h3>
+          <div class="vegetacion-tarjetas">
+            <article class="vegetacion-indicador">
+              <span class="vegetacion-nombre">NDMI</span>
+              <strong class="vegetacion-valor" id="veg-ndmi-valor">—</strong>
+              <span class="vegetacion-nivel" id="veg-ndmi-nivel">Consultando…</span>
+              <small>Contenido relativo de agua de la vegetación</small>
+            </article>
+            <article class="vegetacion-indicador">
+              <span class="vegetacion-nombre">NDVI</span>
+              <strong class="vegetacion-valor" id="veg-ndvi-valor">—</strong>
+              <span class="vegetacion-nivel" id="veg-ndvi-nivel">Consultando…</span>
+              <small>Verdor y vigor de la cubierta vegetal</small>
+            </article>
+          </div>
+          <p class="vegetacion-meta" id="veg-meta-sat" aria-live="polite">Buscando datos de Sentinel-2…</p>
+        </div>
+        <div>
+          <h3>Códigos de humedad de combustibles · Sistema FWI</h3>
+          <div class="vegetacion-tarjetas">
+            <article class="vegetacion-indicador">
+              <span class="vegetacion-nombre">FFMC</span>
+              <strong class="vegetacion-valor" id="veg-ffmc-valor">—</strong>
+              <span class="vegetacion-nivel" id="veg-ffmc-nivel">Consultando…</span>
+              <small>Combustibles finos superficiales</small>
+            </article>
+            <article class="vegetacion-indicador">
+              <span class="vegetacion-nombre">DMC</span>
+              <strong class="vegetacion-valor" id="veg-dmc-valor">—</strong>
+              <span class="vegetacion-nivel" id="veg-dmc-nivel">Consultando…</span>
+              <small>Capas orgánicas intermedias</small>
+            </article>
+            <article class="vegetacion-indicador">
+              <span class="vegetacion-nombre">DC</span>
+              <strong class="vegetacion-valor" id="veg-dc-valor">—</strong>
+              <span class="vegetacion-nivel" id="veg-dc-nivel">Consultando…</span>
+              <small>Capas orgánicas profundas y sequía acumulada</small>
+            </article>
+          </div>
+          <p class="vegetacion-meta" id="veg-meta-effis" aria-live="polite">Buscando datos de EFFIS…</p>
+        </div>
+      </div>
+      <p class="vegetacion-advertencia">
+        NDVI y NDMI son índices espectrales, no medidas directas de la humedad de combustibles.
+        FFMC, DMC y DC son códigos meteorológicos (a mayor valor, mayor sequedad), no porcentajes;
+        sus clases cualitativas son orientativas según umbrales de EFFIS y no equivalen a peligro global de incendio.
+        Un dato ausente se muestra como «—», nunca como cero.
+      </p>
     </section>
 
     <section class="panel observaciones-panel" aria-label="Observaciones meteorológicas actuales">
@@ -432,5 +494,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="app-v684.js?v=6.8.4"></script>
+  <script src="vegetacion-v1.js?v=1.0.0"></script>
 </body>
 </html>
