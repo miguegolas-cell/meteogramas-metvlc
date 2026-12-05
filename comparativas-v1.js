@@ -27,6 +27,7 @@ window.MetVlcComparador = (() => {
   }
 
   function serieAlineada(hourly, variable, tiemposBase) {
+    if (!Array.isArray(hourly?.time)) return Array(tiemposBase.length).fill(null);
     const serie = extraerSerieVariable(hourly, variable);
     if (!Array.isArray(serie) || !Array.isArray(hourly.time)) {
       return Array(tiemposBase.length).fill(null);
