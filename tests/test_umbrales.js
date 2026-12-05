@@ -52,10 +52,17 @@ const ecmwf={
   wind_gusts_10m:[65,25,20,20],
   precipitation:[1,2,0,0]
 };
+const icon={
+  temperature_2m:[31,27,25,24],
+  relative_humidity_2m:[19,45,65,75],
+  wind_speed_10m:[30,17,12,10],
+  wind_gusts_10m:[44,26,22,18],
+  precipitation:[0.2,0.3,null,null]
+};
 const updates=[];
 const estado={
   modelo:'ncep_gfs_seamless',
-  comparacion:{gfs,ecmwf},
+  comparacion:{gfs,ecmwf,icon},
   datos:{hourly:{time:times}},
   dpvArome:{dpv:[3.5,2.4,null,null]},
   graficos:{
@@ -90,9 +97,12 @@ for(const c of ['humedad','viento','dpv']){
 // Jamás combinar el viento ECMWF con la HR GFS para formar avisos.
 const g=U.evaluarModelo(gfs,times,'2026-12-06T00:00');
 const e=U.evaluarModelo(ecmwf,times,'2026-12-06T00:00');
+const ic=U.evaluarModelo(icon,times,'2026-12-06T00:00');
 assert.equal(g.eventos.length,2);
 assert.equal(g.tres,1);
 assert.equal(e.eventos.length,0);
+assert.equal(ic.eventos.length,1);
+assert.equal(ic.tres,1);
 const incompleto={
   temperature_2m:[null,40,40,40],
   relative_humidity_2m:[10,null,20,20],
@@ -113,11 +123,14 @@ assert.equal(lluviaNula,null);
 U.actualizarAvisos(estado.datos,'2026-12-06T00:00');
 assert(elementos.coincidenciasMeteo.textContent.includes('GFS: 2 h con ≥2 factores'));
 assert(elementos.coincidenciasMeteo.textContent.includes('ECMWF: sin coincidencias'));
+assert(elementos.coincidenciasMeteo.textContent.includes('ICON-EU: 1 h con ≥2 factores'));
 assert(elementos.coincidenciasMeteo.textContent.includes('DPV AROME: 2 h'));
 assert(elementos.coincidenciasMeteo.textContent.includes('No son avisos oficiales'));
 U.actualizarLluvia(estado.datos,'2026-12-06T00:00');
 assert(elementos.acumuladosLluvia24h.textContent.includes('GFS: 2 mm'));
 assert(elementos.acumuladosLluvia24h.textContent.includes('ECMWF: 3 mm'));
+assert(elementos.acumuladosLluvia24h.textContent.includes('ICON-EU: 0,5 mm'));
+assert(!elementos.coincidenciasMeteo.textContent.includes('ICON Global'));
 U.iniciar();
 assert.equal(U.bandasActivas(),true);
 check.checked=false;
