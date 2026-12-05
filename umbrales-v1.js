@@ -74,7 +74,7 @@ window.MetVlcUmbrales = (() => {
                 'DPV ≥ ' + t.dpv.marcada + ' kPa', roja)
             ])]
             : [];
-    return { meteoIndicativas: true, reglas };
+    return { meteoIndicativas: true, reglas, prioridadUnica: grupo === 'temperatura' };
   }
 
   function valorValido(v) {
