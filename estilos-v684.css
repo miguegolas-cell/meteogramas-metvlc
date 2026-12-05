@@ -697,3 +697,12 @@ th { border-bottom-color: rgba(255,255,255,.18); }
 .red-aemet { background: #e5f0fa; color: #1d5f8d; border: 1px solid #c4dcec; }
 .red-siar { background: #e8f5e9; color: #27643a; border: 1px solid #c7e2cc; }
 .tabla-observaciones td:nth-child(3) small { display: block; margin-top: 2px; color: var(--texto-suave); font-size: .62rem; }
+
+/* MetVlc 6.9: leyendas amplias para 6 series GFS/ECMWF sin ocupar otras secciones */
+.grafico-comparativo .lienzo { height: 390px; }
+.grafico-comparativo .titulo-grafico p { line-height: 1.5; }
+#estadoComparacion { padding: 9px 12px; border-left: 3px solid #477fa6; background: #f0f7fc; }
+@media (max-width: 760px) {
+  .grafico-comparativo .lienzo { height: 440px; }
+  .grafico-comparativo { padding: 11px; }
+}
