@@ -1169,7 +1169,10 @@ function actualizarGraficos(datos) {
       type: 'line',
       data: {
         labels: ventanaDpv.etiquetas,
-        datasets: [relleno('DPV calculado · AROME 2,5 km (kPa)', ventanaDpv.datos, COLORES.dpv, 'y')]
+        datasets: [{
+          ...relleno('DPV calculado · AROME 2,5 km (kPa)', ventanaDpv.datos, COLORES.dpv, 'y'),
+          metvlcVariable: 'vapour_pressure_deficit'
+        }]
       },
       options: {
         ...comunes,
