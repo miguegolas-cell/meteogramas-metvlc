@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION_METVLC = '6.9.0';
+const VERSION_METVLC = '6.9.1';
 
 const CONFIG = {
   puntoInicial: { lat: 39.4699, lon: -0.3763, nombre: 'València' },
@@ -130,6 +130,7 @@ const estado = {
   modelo: 'best_match',
   observaciones: null,
   comparacion: null,
+  dpvArome: null,
   consultaId: 0
 };
 
@@ -348,6 +349,7 @@ async function consultarPrediccion(lat, lon, nombre) {
   mostrarCargando(true);
   setEstadoApi(`Actualizando ${modelo.corto}…`);
   estado.perfilSkewT = null;
+  estado.dpvArome = null;
   estado.fuentesVariables = {};
   prepararSelectorPerfil(null);
 
@@ -398,6 +400,9 @@ async function consultarPrediccion(lat, lon, nombre) {
     normalizarDatosOpcionales(datos);
     aplicarApoyoGfs(datos, apoyoGfs, modelo);
     aplicarIndicesInestabilidadArome(datos, perfilAromeInestabilidad);
+    // DPV exclusivamente desde T2m y HR2m del AROME nativo (hasta 48 h).
+    // No usar el DPV original del GFS/ECMWF/Best Match en ningún resumen ni tabla.
+    aplicarDpvArome(datos, perfilAromeInestabilidad);
 
     estado.datos = datos;
     estado.perfilSkewT = perfilSkewT;
@@ -978,6 +983,21 @@ function recalcularCapeDiarioArome(datos) {
   });
 }
 
+function aplicarDpvArome(datos, perfilArome) {
+  const tiempos = datos?.hourly?.time || [];
+  const calculado = window.MetVlcComparador.calcularDpvArome(perfilArome, tiempos);
+  estado.dpvArome = calculado;
+  datos.hourly.vapour_pressure_deficit = calculado.dpv;
+  if (Array.isArray(datos.daily?.time)) {
+    datos.daily.vapour_pressure_deficit_max = datos.daily.time.map(dia => {
+      const valores = tiempos.map((hora, i) =>
+        hora.slice(0, 10) === dia ? calculado.dpv[i] : null
+      ).filter(valor => valor != null && Number.isFinite(valor));
+      return valores.length ? Math.max(...valores) : null;
+    });
+  }
+}
+
 function actualizarEstadoVariablesAvanzadas(datos, modelo) {
   const h = datos.hourly;
   const variables = [
@@ -1049,17 +1069,27 @@ function actualizarResumen(datos) {
     $('resRecuperacionDetalle').textContent = 'No hay una noche completa disponible';
   }
 
-  const iDpv = indiceMax(h.vapour_pressure_deficit);
-  const direccionDpv = rumbo(h.wind_direction_10m[iDpv]);
-  $('resDpvMax').textContent = formato(h.vapour_pressure_deficit[iDpv], 2, ' kPa');
-  $('resDpvCondiciones').textContent = `${formatearFechaHora(h.time[iDpv])} · ${formato(h.temperature_2m[iDpv], 1, ' °C')} · HR ${formato(h.relative_humidity_2m[iDpv], 0, ' %')} · viento ${formato(h.wind_speed_10m[iDpv], 0, ' km/h')} de ${direccionDpv} · racha ${formato(h.wind_gusts_10m[iDpv], 0, ' km/h')}`;
+  const validosDpv = (h.vapour_pressure_deficit || [])
+    .map((valor, i) => valor != null && Number.isFinite(valor) ? i : null)
+    .filter(i => i != null);
+  const iDpv = validosDpv.length
+    ? validosDpv.reduce((mejor, i) => h.vapour_pressure_deficit[i] > h.vapour_pressure_deficit[mejor] ? i : mejor)
+    : null;
+  const tempArome = iDpv == null ? null : estado.dpvArome?.temperatura?.[iDpv];
+  const hrArome = iDpv == null ? null : estado.dpvArome?.humedad?.[iDpv];
+  $('resDpvMax').textContent = iDpv == null ? '—' : formato(h.vapour_pressure_deficit[iDpv], 2, ' kPa');
+  $('resDpvCondiciones').textContent = iDpv == null
+    ? 'AROME 2,5 km sin datos válidos de temperatura/humedad para calcular DPV.'
+    : `AROME 2,5 km · ${formatearFechaHora(h.time[iDpv])} · T ${formato(tempArome, 1, ' °C')} · HR ${formato(hrArome, 0, ' %')}`;
 
   const modelo = CONFIG.modelos[estado.modelo] || CONFIG.modelos.best_match;
   $('informeOperativo').innerHTML = [
     `<strong>${modelo.corto} · hoy:</strong> máxima ${formato(d.temperature_2m_max[iHoy], 1, ' °C')}, mínima ${formato(d.temperature_2m_min[iHoy], 1, ' °C')}; HR mínima ${formato(d.relative_humidity_2m_min[iHoy], 0, ' %')} y máxima ${formato(d.relative_humidity_2m_max[iHoy], 0, ' %')}.`,
     `<strong>Viento:</strong> predominante ${Number.isFinite(Number(direccionHoy)) ? rumbo(direccionHoy) : 'no disponible'} y racha máxima ${formato(d.wind_gusts_10m_max[iHoy], 0, ' km/h')}.`,
     proximaNoche ? `<strong>Próxima noche:</strong> recuperación ${proximaNoche.recuperacion.toLowerCase()} con HR máxima ${formato(proximaNoche.hrMax, 0, ' %')}.` : '',
-    `<strong>Pico de DPV del periodo:</strong> ${formato(h.vapour_pressure_deficit[iDpv], 2, ' kPa')} el ${formatearFechaHora(h.time[iDpv])}, con ${formato(h.temperature_2m[iDpv], 1, ' °C')}, HR ${formato(h.relative_humidity_2m[iDpv], 0, ' %')} y viento ${formato(h.wind_speed_10m[iDpv], 0, ' km/h')} de ${direccionDpv}.`
+    iDpv == null
+      ? '<strong>DPV AROME:</strong> no disponible para este punto (sin datos válidos de temperatura/humedad).'
+      : `<strong>Pico de DPV AROME (máximo 48 h):</strong> ${formato(h.vapour_pressure_deficit[iDpv], 2, ' kPa')} el ${formatearFechaHora(h.time[iDpv])}, con ${formato(tempArome, 1, ' °C')} y HR ${formato(hrArome, 0, ' %')} de AROME.`
   ].filter(Boolean).join(' ');
 }
 
@@ -1070,44 +1100,42 @@ function actualizarGraficos(datos) {
   const modelo = CONFIG.modelos[estado.modelo] || CONFIG.modelos.best_match;
 
   // Solo se reemplazan temperatura, humedad y viento.
-  // Las gráficas de precipitación, DPV e inestabilidad conservan su implementación.
+  // Solo temperatura/humedad/viento/precipitación comparativos: el resto permanece.
   window.MetVlcComparador.renderizar(datos);
 
-  crearGrafico('precipitacion', 'graficoPrecipitacion', {
-    type: 'bar',
-    data: {
-      labels: etiquetas,
-      datasets: [
-        barras('Precipitación mm', h.precipitation, COLORES.precip, 'y'),
-        ...(h.precipitation_probability.some(valor => valor != null)
-          ? [linea('Probabilidad %', h.precipitation_probability, COLORES.prob, 'y1', 1.8)]
-          : [])
-      ]
-    },
-    options: {
-      ...comunes,
-      scales: {
-        x: escalaX(),
-        y: { beginAtZero: true, position: 'left', title: { display: true, text: 'Precipitación (mm)' } },
-        y1: { min: 0, max: 100, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Probabilidad (%)' } }
-      }
+  // El DPV procede siempre de AROME y su gráfico termina en la última hora válida,
+  // sin prolongarlo artificialmente durante el horizonte global de diez días.
+  const ventanaDpv = recortarVentanaSerie(etiquetas, h.vapour_pressure_deficit);
+  const graficoDpv = $('graficoDpv');
+  const avisoDpv = $('sinDatosDpv');
+  if (!serieTieneDatos(ventanaDpv.datos)) {
+    if (estado.graficos.dpv) {
+      estado.graficos.dpv.destroy();
+      delete estado.graficos.dpv;
     }
-  });
-
-  crearGrafico('dpv', 'graficoDpv', {
-    type: 'line',
-    data: {
-      labels: etiquetas,
-      datasets: [relleno('DPV kPa', h.vapour_pressure_deficit, COLORES.dpv, 'y')]
-    },
-    options: {
-      ...comunes,
-      scales: {
-        x: escalaX(),
-        y: { beginAtZero: true, title: { display: true, text: 'DPV (kPa)' } }
-      }
+    graficoDpv.hidden = true;
+    if (avisoDpv) {
+      avisoDpv.hidden = false;
+      avisoDpv.textContent = 'Sin DPV AROME válido. No se muestran valores de GFS o ECMWF como sustitutos.';
     }
-  });
+  } else {
+    graficoDpv.hidden = false;
+    if (avisoDpv) avisoDpv.hidden = true;
+    crearGrafico('dpv', 'graficoDpv', {
+      type: 'line',
+      data: {
+        labels: ventanaDpv.etiquetas,
+        datasets: [relleno('DPV calculado · AROME 2,5 km (kPa)', ventanaDpv.datos, COLORES.dpv, 'y')]
+      },
+      options: {
+        ...comunes,
+        scales: {
+          x: escalaX(),
+          y: { beginAtZero: true, title: { display: true, text: 'DPV (kPa)' } }
+        }
+      }
+    });
+  }
 
   actualizarGraficoCape(h, etiquetas, modelo);
 

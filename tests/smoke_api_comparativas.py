@@ -9,7 +9,7 @@ BASE = "https://api.open-meteo.com/v1"
 VARS = (
     "temperature_2m,temperature_850hPa,temperature_500hPa,"
     "relative_humidity_2m,relative_humidity_700hPa,"
-    "wind_speed_10m,wind_gusts_10m"
+    "wind_speed_10m,wind_gusts_10m,precipitation"
 )
 AROME_MAIN = (
     "temperature_2m,relative_humidity_2m,dew_point_2m,"
