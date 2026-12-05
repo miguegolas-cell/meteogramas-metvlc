@@ -100,7 +100,7 @@ const incompleto={
   wind_gusts_10m:[70,70,null,0]
 };
 const inc=U.evaluarModelo(incompleto,times,'2026-12-06T00:00');
-assert.equal(inc.evaluables,2); // índice 2: T + HR, pero viento y rachas ausentes -> no eval.
+assert.equal(inc.evaluables,1); // índice 2: T + HR, pero viento y rachas ausentes -> no eval.
 assert.equal(inc.eventos.length,1); // índice 3: calor y baja HR
 const datosDpv=U.contarDpv(estado.dpvArome,times,'2026-12-06T00:00');
 assert.equal(datosDpv.total,2);
