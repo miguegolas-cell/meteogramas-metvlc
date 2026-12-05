@@ -76,7 +76,7 @@ window.MetVlcComparador = (() => {
     // Dos consultas independientes: no se sustituye ECMWF con datos GFS.
     const respuestas = await Promise.allSettled([
       solicitarGlobal(lat, lon, dias, 'ncep_gfs_seamless', tiemposBase),
-      solicitarGlobal(lat, lon, dias, 'ecmwf_ifs', tiemposBase)
+      solicitarGlobal(lat, lon, dias, 'ecmwf_ifs025', tiemposBase)
     ]);
     const nombre = ['GFS', 'ECMWF'];
     const resultado = { gfs: null, ecmwf: null, errores: [] };
@@ -183,7 +183,7 @@ window.MetVlcComparador = (() => {
     const comp = estado.comparacion || {};
     const comparados = [comp.gfs && 'GFS', comp.ecmwf && 'ECMWF'].filter(Boolean);
     let aviso = esGlobal
-      ? 'Comparación GFS (línea continua) y ECMWF (línea discontinua). '
+      ? 'Comparación GFS (continua) y ECMWF IFS 0,25° ≈25 km (discontinua). '
         + (comparados.length ? 'Modelos disponibles: ' + comparados.join(' y ') + '.' : 'Ningún modelo comparativo disponible.')
       : 'AROME France 2,5 km: series de superficie y niveles de presión. Horizonte máximo de 48 horas.';
     if (comp.errores?.length) aviso += ' Incidencias: ' + comp.errores.join(' | ');
