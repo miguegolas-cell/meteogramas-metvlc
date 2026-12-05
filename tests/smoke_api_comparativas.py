@@ -67,20 +67,8 @@ def check(name, data, variables):
 def main():
     data = get("forecast", "ncep_gfs_seamless", VARS)
     check("ncep_gfs_seamless", data, VARS)
-    for endpoint, model in (("forecast", "ecmwf_ifs"),
-                            ("ecmwf", "ecmwf_ifs"),
-                            ("forecast", "ecmwf_ifs025"),
-                            ("ecmwf", "ecmwf_ifs025")):
-        try:
-            data = get(endpoint, model, VARS)
-            h = data.get("hourly", {})
-            stats = {
-                k: sum(v is not None for v in h.get(k, []) or [])
-                for k in VARS.split(",")
-            }
-            print(f"DIAGNÓSTICO {endpoint}/{model}: {stats}", flush=True)
-        except Exception as exc:
-            print(f"DIAGNÓSTICO {endpoint}/{model}: fallo {exc}", flush=True)
+    data = get("forecast", "ecmwf_ifs025", VARS)
+    check("ecmwf_ifs025", data, VARS)
     arome = "meteofrance_arome_france0025"
     data = get("meteofrance", arome, VARS)
     check(arome + " pressure", data, VARS)
