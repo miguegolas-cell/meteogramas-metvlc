@@ -254,7 +254,7 @@
         <article class="grafico grafico-comparativo">
           <div class="titulo-grafico">
             <h3>1.1 Temperatura a 2 m, 850 hPa y 500 hPa</h3>
-            <p>Por defecto se muestra T850 en la comparación global y en AROME 2,5 km; en AROME HD se muestra T2m propia del modelo. Las franjas T850 (20–24, 24–28 y ≥28 °C) son orientativas. GFS continuo, ECMWF discontinuo e ICON-EU punteado en modo comparativo. En HD, T850 y T500 proceden del perfil AROME 2,5 km.</p>
+            <p>Por defecto se muestra T850 en la comparación global y en AROME 2,5 km; en AROME HD se muestra T2m propia del modelo. Las franjas T850 (20–24, 24–28 y ≥28 °C) son orientativas. GFS continuo, ECMWF discontinuo e ICON-EU punteado en modo comparativo. En HD, T850 y T500 no se muestran mientras no exista un perfil isobárico HD publicado.</p>
           </div>
           <div class="lienzo"><canvas id="graficoTermico"></canvas></div>
           <p id="estadoTemp850" class="nota-variable" hidden></p>
@@ -313,20 +313,20 @@
         <div class="separador-seccion">
           <p class="etiqueta">INESTABILIDAD Y CAPA LÍMITE</p>
           <h3>5. Parámetros de inestabilidad</h3>
-          <p>El CAPE se muestra con el valor nativo de AROME France 2,5 km. CIN y LI continúan calculándose a partir del perfil AROME. Su horizonte útil es el disponible en AROME. La PBL mantiene su fuente indicada por separado.</p>
+          <p>CAPE nativo exclusivamente del modelo elegido: AROME HD 1,3 km cuando se selecciona HD, o AROME 2,5 km en los demás modos. En AROME HD, CIN y LI no se muestran porque faltan campos isobáricos HD suficientes para calcularlos. No se utilizan índices AROME 2,5 km ni GFS como sustitutos. La PBL conserva su fuente independiente cuando está disponible; en HD sin datos, no se sustituye.</p>
           <p id="estadoVariablesAvanzadas" class="estado-variables">Comprobando variables disponibles…</p>
         </div>
 
         <article class="grafico">
           <div class="titulo-grafico">
             <h3>5.1 CAPE</h3>
-            <p>CAPE nativo de AROME France 2,5 km, en J/kg</p>
+            <p>CAPE nativo de AROME HD o AROME 2,5 km según el modelo seleccionado, en J/kg</p>
           </div>
           <div class="lienzo">
             <canvas id="graficoCape"></canvas>
             <div id="sinDatosCape" class="sin-datos" hidden></div>
           </div>
-          <p id="fuenteCape" class="nota-variable">AROME France 2,5 km · CAPE nativo del modelo.</p>
+          <p id="fuenteCape" class="nota-variable">Fuente CAPE nativo: AROME HD 1,3 km o AROME 2,5 km según el modelo seleccionado.</p>
           <p class="escala-operativa">Escala operativa MetVlc para la Comunitat Valenciana: muy baja 0–100, baja 100–300, moderada 300–700, alta 700–1200, muy alta 1200–2000 y extrema &gt;2000 J/kg.</p>
         </article>
 
@@ -339,7 +339,7 @@
             <canvas id="graficoCin"></canvas>
             <div id="sinDatosCin" class="sin-datos" hidden></div>
           </div>
-          <p id="fuenteCin" class="nota-variable">Fuente fija de inestabilidad: AROME France 2,5 km.</p>
+          <p id="fuenteCin" class="nota-variable">CIN calculado desde AROME 2,5 km en los demás modos; sin datos en AROME HD hasta disponer de un perfil isobárico HD.</p>
           <p class="escala-operativa">Escala operativa MetVlc: inhibición escasa 0 a −15, débil −15 a −35, moderada −35 a −75, fuerte −75 a −125 y muy fuerte &lt;−125 J/kg.</p>
         </article>
 
@@ -373,7 +373,7 @@
         <div>
           <p class="etiqueta">PERFIL VERTICAL DEL MODELO</p>
           <h2>6. Perfil tipo radiosondeo</h2>
-          <p id="descripcionPerfil" class="descripcion-seccion">El perfil se adapta al modelo seleccionado: GFS usa el perfil GFS y AROME/ARPEGE usa AROME France 2,5 km para el perfil.</p>
+          <p id="descripcionPerfil" class="descripcion-seccion">El perfil vertical utiliza GFS en modo global y AROME 2,5 km cuando se selecciona ese modelo. AROME HD 1,3 km no dispone de perfil isobárico completo distribuido: el Skew-T y la hodógrafa vertical quedarán sin datos, sin sustitución por 2,5 km.</p>
         </div>
         <div class="control control-hora-perfil">
           <label for="horaPerfil">Fecha y hora del perfil</label>
@@ -550,7 +550,7 @@
   <footer>
     <p><strong>Predicción automática:</strong> <span id="modeloFuente">Auto · resolución variable</span>, suministrada mediante Open-Meteo.</p>
     <p><strong>Cartografía:</strong> OpenStreetMap / OpenTopoMap. Límite provincial mediante servicio cartográfico público.</p>
-    <p>Las cuatro gráficas comparativas (temperaturas, humedad, viento y precipitaciones) utilizan GFS, ECMWF IFS 0,25° (~25 km) e ICON-EU (~6,5 km; pronóstico limitado a 5 días), con resoluciones espaciales distintas. Hay dos opciones AROME independientes: AROME 2,5 km y AROME HD 1,3 km (malla API ~1,5 km), ambas limitadas a 48 horas. Con AROME HD, las variables de superficie y el DPV calculado proceden de HD; para T850, T500, HR700, CAPE, CIN, LI y el perfil vertical se utiliza exclusivamente AROME 2,5 km. En modo global, el resumen operativo y la dirección del viento utilizan GFS como referencia; el DPV se calcula con AROME 2,5 km, sin sustituir sus datos por otros modelos. El CAPE del meteograma es el valor nativo de AROME France 2,5 km; CIN y LI se calculan con el perfil AROME. Dentro del Skew-T, el SBCAPE/CIN y los niveles termodinámicos se calculan desde el perfil y estos niveles se expresan en hPa y metros AGL. El perfil vertical y el Skew-T usan <span id="fuentePerfilPie">el modelo correspondiente</span>: GFS en modo global y AROME France en modo AROME.</p>
+    <p>Las cuatro gráficas comparativas (temperaturas, humedad, viento y precipitaciones) utilizan GFS, ECMWF IFS 0,25° (~25 km) e ICON-EU (~6,5 km; pronóstico limitado a 5 días), con resoluciones espaciales distintas. Hay dos opciones AROME independientes: AROME 2,5 km y AROME HD 1,3 km (malla API ~1,5 km), ambas limitadas a 48 horas. Con AROME HD, las variables de superficie, el DPV calculado y el CAPE nativo proceden de HD 0,01°. CIN, LI, T850, T500, HR700 y perfiles verticales no se muestran porque los paquetes públicos HD no ofrecen los niveles isobáricos completos necesarios; no se sustituyen con AROME 2,5 km. En modo global, el resumen operativo y la dirección del viento utilizan GFS como referencia; el DPV se calcula con AROME 2,5 km, sin sustituir sus datos por otros modelos. En modo HD el CAPE del meteograma es nativo de AROME HD; en los demás modos utiliza AROME 2,5 km. CIN y LI se calculan únicamente con el perfil AROME 2,5 km cuando no se ha seleccionado HD. Dentro del Skew-T, el SBCAPE/CIN y los niveles termodinámicos se calculan desde el perfil y estos niveles se expresan en hPa y metros AGL. El perfil vertical y el Skew-T usan <span id="fuentePerfilPie">el modelo correspondiente</span>: GFS en modo global y AROME France en modo AROME.</p>
     <p>Observaciones de estaciones: AEMET OpenData y SiAR-MAPA cuando los archivos actualizados están disponibles. Información orientativa; los avisos y predicciones oficiales corresponden a AEMET.</p>
   </footer>
 
@@ -558,8 +558,8 @@
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-  <script src="app-v684.js?v=6.9.5"></script>
-  <script src="comparativas-v1.js?v=1.5.0"></script>
+  <script src="app-v684.js?v=6.9.6"></script>
+  <script src="comparativas-v1.js?v=1.6.0"></script>
   <script src="umbrales-v1.js?v=1.2.0"></script>
   <script src="vegetacion-v1.js?v=1.0.0"></script>
 </body>

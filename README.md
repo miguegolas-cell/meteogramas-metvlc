@@ -1,3 +1,21 @@
+# MetVlc 6.9.6 · Inestabilidad estrictamente AROME HD en modo HD
+
+## Verificación y límites de datos
+
+La comprobación real del **5 de diciembre de 2026** en València con Open-Meteo \`/v1/meteofrance?models=meteofrance_arome_france_hd&hourly=cape\` devolvió **47 de 48 horas** de CAPE nativo válido. En consecuencia:
+
+- En modo **AROME HD**, CAPE se solicita **directamente** al modelo \`meteofrance_arome_france_hd\` junto a las variables de superficie, siempre a 0,01° (~1,3 km nominal). Se muestra su fuente como AROME HD y se recalcula el máximo diario a partir de sus horas nativas, sin mezclar resoluciones ni rellenar horas faltantes.
+- **CIN y LI: sin datos en HD.** Su cálculo requiere perfiles termodinámicos isobáricos suficientes; los paquetes públicos AROME 0,01° consultados no incluyen isobaras. Por eso las gráficas indican la ausencia de datos HD y **nunca** usan CIN/LI derivados de AROME 2,5 km, GFS, ECMWF o ICON.
+- **T850, T500, HR700, PBL y Skew-T/hodógrafa en modo HD:** no se publican como campos completos de HD para nuestro visor; no se utilizan ni presentan niveles de AROME 2,5 km ni de GFS como HD. Se muestra «sin datos» y se conservan las gráficas del resto de opciones.
+- **Otros modos sin cambios:** Globales (GFS, ECMWF, ICON-EU) y AROME 2,5 km conservan el CAPE nativo de AROME 2,5 km, CIN/LI calculados desde su perfil, y demás funcionalidades.
+- **DPV de HD:** sigue calculándose exclusivamente con T2m/HR2m de HD en la misma hora. Ningún cambio en combustibles, índices de vegetación ni FWI.
+- El proveedor oficial Météo-France distribuye la malla HD 0,01° principalmente mediante paquetes **SP1, SP2, SP3 y HP1**, con superficie, CAPE y niveles de altura de hasta 100 m; la publicación **no proporciona actualmente** la serie completa a 850/700/500 hPa necesaria para reproducir diagnósticos termodinámicos de alta resolución.
+- No se crea un backend WCS/GRIB de 0,01° sin verificar que el proveedor realmente ofrece isobaras HD, ni se solicita/almacena ninguna credencial. Si en el futuro se publica un producto vertical HD completo, se estudiará su procesamiento por coordenadas y su integración con el Skew-T.
+
+Fuentes técnicas: API Météo-France; documentación Open-Meteo (AROME HD sin niveles de presión); datos Météo-France 0,01° (SP2 incluye CAPE; paquetes abiertos sin perfiles isobáricos).
+
+## Historial
+
 # MetVlc 6.9.5 · AROME HD 1,3 km como tercera opción independiente
 
 ## Selector y procedencia por campo
