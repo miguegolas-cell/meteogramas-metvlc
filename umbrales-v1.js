@@ -1,5 +1,5 @@
-/* MetVlc 6.9.3 · Umbrales METEOROLÓGICOS orientativos, nunca peligro oficial.
-   Se comparan horas y variables del MISMO modelo, sin fusionar GFS/ECMWF/AROME.
+/* MetVlc 6.9.4 · Umbrales METEOROLÓGICOS orientativos, nunca peligro oficial.
+   Se comparan horas y variables del MISMO modelo, sin fusionar GFS/ECMWF/ICON-EU/AROME.
    La precipitación se presenta como información, no por falta de lluvia como alerta.
 */
 'use strict';
@@ -153,7 +153,7 @@ window.MetVlcUmbrales = (() => {
     const global = estado.modelo === 'ncep_gfs_seamless';
     const comp = estado.comparacion || {};
     const modelos = global
-      ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf]]
+      ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf], ['ICON-EU', comp.icon]]
       : [['AROME', comp.arome]];
     const texto = modelos.map(([nombre, serie]) => {
       const acumulado = totalLluvia(serie, tiempos, desde);
@@ -173,7 +173,7 @@ window.MetVlcUmbrales = (() => {
     const global = estado.modelo === 'ncep_gfs_seamless';
     const comp = estado.comparacion || {};
     const modelos = global
-      ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf]]
+      ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf], ['ICON-EU', comp.icon]]
       : [['AROME', comp.arome]];
     const textos = modelos.map(([nombre, serie]) => {
       const evalua = evaluarModelo(serie, tiempos, desde);
