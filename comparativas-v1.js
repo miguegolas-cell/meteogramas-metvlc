@@ -1,4 +1,4 @@
-/* MetVlc 6.9 · Comparativa meteorológica horaria GFS/ECMWF y AROME.
+/* MetVlc 6.9.4 · Comparativa horaria GFS/ECMWF/ICON-EU y AROME.
  * La inestabilidad (CAPE nativo AROME, CIN/LI perfil AROME, PBL) sigue
  * gestionada por app-v684.js y NO se altera aquí.
  */
@@ -40,12 +40,17 @@ window.MetVlcComparador = (() => {
   }
 
   async function solicitarGlobal(lat, lon, dias, modeloId, tiemposBase) {
-    const url = new URL(CONFIG.apiForecast);
+    // ICON-EU: producto regional del DWD, datos propios hasta 5 días.
+    // No utilizar ICON Global o ICON Seamless para completar el horizonte.
+    const esIcon = modeloId === 'dwd_icon_eu';
+    const url = new URL(esIcon
+      ? 'https://api.open-meteo.com/v1/dwd-icon'
+      : CONFIG.apiForecast);
     url.search = new URLSearchParams({
       latitude: lat.toFixed(5),
       longitude: lon.toFixed(5),
       hourly: VARIABLES.join(','),
-      forecast_days: String(dias),
+      forecast_days: String(esIcon ? Math.min(dias, 5) : dias),
       timezone: CONFIG.zonaHoraria,
       wind_speed_unit: 'kmh',
       models: modeloId
@@ -77,20 +82,24 @@ window.MetVlcComparador = (() => {
   }
 
   async function consultarGlobales(lat, lon, dias, tiemposBase) {
-    // Dos consultas independientes: no se sustituye ECMWF con datos GFS.
-    const respuestas = await Promise.allSettled([
-      solicitarGlobal(lat, lon, dias, 'ncep_gfs_seamless', tiemposBase),
-      solicitarGlobal(lat, lon, dias, 'ecmwf_ifs025', tiemposBase)
-    ]);
-    const nombre = ['GFS', 'ECMWF'];
-    const resultado = { gfs: null, ecmwf: null, errores: [] };
+    // Las tres fuentes son independientes y se alinean por fecha/hora local.
+    // Errores de ICON no invalidan GFS ni ECMWF, ni al contrario.
+    const fuentes = [
+      ['GFS', 'gfs', 'ncep_gfs_seamless'],
+      ['ECMWF', 'ecmwf', 'ecmwf_ifs025'],
+      ['ICON-EU', 'icon', 'dwd_icon_eu']
+    ];
+    const respuestas = await Promise.allSettled(fuentes.map(([, , modelo]) =>
+      solicitarGlobal(lat, lon, dias, modelo, tiemposBase)));
+    const resultado = { gfs: null, ecmwf: null, icon: null, errores: [] };
     respuestas.forEach((respuesta, indice) => {
+      const [nombre, clave] = fuentes[indice];
       if (respuesta.status === 'fulfilled') {
-        resultado[indice === 0 ? 'gfs' : 'ecmwf'] = respuesta.value;
+        resultado[clave] = respuesta.value;
       } else {
         const detalle = respuesta.reason?.message || 'sin respuesta';
-        resultado.errores.push(nombre[indice] + ': ' + detalle);
-        console.warn('Comparativa', nombre[indice], respuesta.reason);
+        resultado.errores.push(nombre + ': ' + detalle);
+        console.warn('Comparativa', nombre, respuesta.reason);
       }
     });
     return resultado;
@@ -122,7 +131,8 @@ window.MetVlcComparador = (() => {
 
   function lineaComparativa(nombre, valores, variable, modelo) {
     const lineaBase = linea(nombre + ' · ' + modelo, valores, COLORES_SERIES[variable], 'y', 2.2);
-    lineaBase.borderDash = modelo === 'ECMWF' ? [7, 5] : [];
+    lineaBase.borderDash = modelo === 'ECMWF' ? [7, 5]
+      : modelo === 'ICON-EU' ? [2, 4] : [];
     lineaBase.spanGaps = false;
     lineaBase.pointHoverRadius = 4;
     return lineaBase;
@@ -132,7 +142,7 @@ window.MetVlcComparador = (() => {
     const globales = estado.modelo === 'ncep_gfs_seamless';
     const comparacion = estado.comparacion || {};
     const modelos = globales
-      ? [['GFS', comparacion.gfs], ['ECMWF', comparacion.ecmwf]]
+      ? [['GFS', comparacion.gfs], ['ECMWF', comparacion.ecmwf], ['ICON-EU', comparacion.icon]]
       : [['AROME', comparacion.arome]];
     const datasets = [];
     // Agrupar por variable para comparar visualmente los modelos del mismo nivel.
@@ -192,7 +202,7 @@ window.MetVlcComparador = (() => {
     const globales = estado.modelo === 'ncep_gfs_seamless';
     const comparacion = estado.comparacion || {};
     const modelos = globales
-      ? [['GFS', comparacion.gfs], ['ECMWF', comparacion.ecmwf]]
+      ? [['GFS', comparacion.gfs], ['ECMWF', comparacion.ecmwf], ['ICON-EU', comparacion.icon]]
       : [['AROME', comparacion.arome]];
     const datasets = [];
     for (const [modelo, serie] of modelos) {
@@ -201,8 +211,10 @@ window.MetVlcComparador = (() => {
         type: 'bar',
         label: 'Precipitación · ' + modelo,
         data: serie.precipitation,
-        backgroundColor: modelo === 'ECMWF' ? 'rgba(25,139,145,.65)' : 'rgba(39,132,207,.65)',
-        borderColor: modelo === 'ECMWF' ? '#198b91' : COLORES_SERIES.precipitation,
+        backgroundColor: modelo === 'ECMWF' ? 'rgba(25,139,145,.65)'
+          : modelo === 'ICON-EU' ? 'rgba(140,90,178,.65)' : 'rgba(39,132,207,.65)',
+        borderColor: modelo === 'ECMWF' ? '#198b91'
+          : modelo === 'ICON-EU' ? '#8054a9' : COLORES_SERIES.precipitation,
         borderWidth: 1,
         barPercentage: .82,
         categoryPercentage: .8
@@ -258,13 +270,16 @@ window.MetVlcComparador = (() => {
 
     const esGlobal = estado.modelo === 'ncep_gfs_seamless';
     const comp = estado.comparacion || {};
-    const comparados = [comp.gfs && 'GFS', comp.ecmwf && 'ECMWF'].filter(Boolean);
+    const comparados = [comp.gfs && 'GFS', comp.ecmwf && 'ECMWF',
+      comp.icon && 'ICON-EU'].filter(Boolean);
     let aviso = esGlobal
-      ? 'Comparación GFS (continua) y ECMWF IFS 0,25° ≈25 km (discontinua). '
+      ? 'Comparación GFS (continua), ECMWF IFS 0,25° ≈25 km (discontinua)'
+        + ' e ICON-EU ≈6,5 km (punteada, máximo 5 días). '
         + (comparados.length ? 'Modelos disponibles: ' + comparados.join(' y ') + '.' : 'Ningún modelo comparativo disponible.')
       : 'AROME France 2,5 km: series de superficie y niveles de presión. Horizonte máximo de 48 horas.';
     if (comp.errores?.length) aviso += ' Incidencias: ' + comp.errores.join(' | ');
     if (esGlobal && !comp.gfs) aviso += ' Las curvas de GFS no se sustituyen por otro modelo.';
+    if (esGlobal && !comp.icon) aviso += ' ICON-EU no está disponible en esta consulta; se conservan los otros modelos.';
     const nodeAviso = document.getElementById('estadoComparacion');
     if (nodeAviso) nodeAviso.textContent = aviso;
 
@@ -272,7 +287,7 @@ window.MetVlcComparador = (() => {
     const notaMasa = document.getElementById('notaMasa850');
     if (notaMasa) {
       const modelosTemperatura = esGlobal
-        ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf]]
+        ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf], ['ICON-EU', comp.icon]]
         : [['AROME', comp.arome]];
       const maxima = modelosTemperatura.map(([nombre, series]) => {
         const serie = series?.temperature_850hPa;
@@ -293,7 +308,7 @@ window.MetVlcComparador = (() => {
     const notaHr700 = document.getElementById('notaHumedad700');
     if (notaHr700) {
       const datos700 = (esGlobal
-        ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf]]
+        ? [['GFS', comp.gfs], ['ECMWF', comp.ecmwf], ['ICON-EU', comp.icon]]
         : [['AROME', comp.arome]]
       ).map(([nombre, series]) => {
         const serie = series?.relative_humidity_700hPa;
@@ -309,7 +324,7 @@ window.MetVlcComparador = (() => {
     if (notaTemp) {
       notaTemp.hidden = false;
       notaTemp.textContent = esGlobal
-        ? 'T 2 m, 850 hPa y 500 hPa: mismo nivel, color; GFS continuo y ECMWF discontinuo. Si falta un nivel no se inventa el valor.'
+        ? 'T 2 m, 850 hPa y 500 hPa: mismo nivel, color; GFS continuo, ECMWF discontinuo e ICON-EU punteado (hasta 5 días). Si falta un nivel no se inventa el valor.'
         : 'Temperaturas AROME a 2 m, 850 y 500 hPa. No se usa la temperatura a 850 hPa de apoyo GFS en este gráfico.';
     }
     const notaDireccion = document.getElementById('notaDireccionModelo');

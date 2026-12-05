@@ -37,8 +37,9 @@ const nombres = [
   'temperature_2m', 'temperature_850hPa', 'temperature_500hPa',
   'relative_humidity_2m', 'relative_humidity_700hPa', 'wind_speed_10m', 'wind_gusts_10m', 'precipitation'
 ];
-const descModelos = ['ncep_gfs_seamless', 'ecmwf_ifs025'];
+const descModelos = ['ncep_gfs_seamless', 'ecmwf_ifs025', 'dwd_icon_eu'];
 const llamadas = [];
+let iconDisponible = true;
 const grafos = {};
 const elementos = {};
 const estado = {
@@ -68,13 +69,20 @@ const context = {
   fetch: async url => {
     const target = new URL(String(url));
     const model = target.searchParams.get('models');
-    assert(descModelos.includes(model), 'Modelo global reconocido');
+    assert(descModelos.includes(model), 'Fuente meteorológica reconocida');
+    const esIcon = model === 'dwd_icon_eu';
+    assert.equal(target.pathname, esIcon ? '/v1/dwd-icon' : '/v1/forecast');
+    assert.equal(target.searchParams.get('forecast_days'), esIcon ? '5' : '7');
+    if (esIcon && !iconDisponible) throw new Error('DWD sin datos');
     assert.equal(target.searchParams.get('timezone'),'Europe/Madrid');
     assert.equal(target.searchParams.get('hourly'), nombres.join(','));
     llamadas.push(target.toString());
-    const n = model === 'ncep_gfs_seamless' ? 1 : 2;
-    const h = {time: model === 'ecmwf_ifs025' ? [...tiempos].reverse() : tiempos};
-    for (const key of nombres) h[key] = [10*n, 11*n];
+    const n = model === 'ncep_gfs_seamless' ? 1
+      : model === 'ecmwf_ifs025' ? 2 : 3;
+    // ICON-EU es más corto: una hora publicada y la segunda queda como null.
+    const h = {time: esIcon ? [tiempos[0]]
+      : model === 'ecmwf_ifs025' ? [...tiempos].reverse() : tiempos};
+    for (const key of nombres) h[key] = esIcon ? [30] : [10*n, 11*n];
     return {ok:true,json:async()=>({hourly:h})};
   }
 };
@@ -83,24 +91,29 @@ vm.runInContext(comparador, context, {filename:'comparativas-v1.js'});
 const C = context.window.MetVlcComparador;
 (async() => {
   const d = await C.consultarGlobales(39.47, -0.37, 7, tiempos);
-  assert.equal(llamadas.length,2,'Debe consultar ambos modelos, no Best Match');
+  assert.equal(llamadas.length,3,'Debe consultar los tres modelos, sin Best Match');
   assert.equal(d.gfs.temperature_2m[0],10);
   assert.equal(d.ecmwf.temperature_2m[0],22, 'ECMWF alineado por fecha y no por posición');
   assert.equal(d.ecmwf.temperature_2m[1],20);
+  assert.equal(d.icon.temperature_2m[0],30, 'ICON-EU propio');
+  assert.equal(d.icon.temperature_2m[1],null, 'No prolongar ICON-EU con valores globales');
+  assert.equal(d.icon.temperature_850hPa[1],null);
   assert.equal(d.errores.length,0);
   estado.comparacion = d;
   C.renderizar(estado.datos);
-  assert.equal(grafos.termico.config.data.datasets.length,6,'3 alturas x 2 modelos');
-  assert.equal(grafos.humedad.config.data.datasets.length,4,'2 alturas x 2 modelos');
-  assert.equal(grafos.viento.config.data.datasets.length,4,'2 variables x 2 modelos');
-  assert.equal(grafos.precipitacion.config.data.datasets.length,2,'2 barras para comparar lluvia');
+  assert.equal(grafos.termico.config.data.datasets.length,9,'3 alturas x 3 modelos');
+  assert.equal(grafos.humedad.config.data.datasets.length,6,'2 alturas x 3 modelos');
+  assert.equal(grafos.viento.config.data.datasets.length,6,'2 variables x 3 modelos');
+  assert.equal(grafos.precipitacion.config.data.datasets.length,3,'3 barras para comparar lluvia');
   assert.deepEqual(Array.from(grafos.precipitacion.config.data.datasets, ds=>ds.label),[
-    'Precipitación · GFS','Precipitación · ECMWF'
+    'Precipitación · GFS','Precipitación · ECMWF','Precipitación · ICON-EU'
   ]);
   assert.equal(grafos.precipitacion.config.data.datasets[0].data[0],10);
   assert.equal(grafos.precipitacion.config.data.datasets[1].data[0],22);
-  assert.equal(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden).length,2,
-    'T 850 GFS y ECMWF visibles por defecto');
+  assert.equal(grafos.precipitacion.config.data.datasets[2].data[0],30);
+  assert.equal(grafos.precipitacion.config.data.datasets[2].data[1],null);
+  assert.equal(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden).length,3,
+    'T850 GFS, ECMWF e ICON-EU visibles por defecto');
   // Las bandas se interpretan únicamente sobre la temperatura de 850 hPa.
   const bandas850 = grafos.termico.config.options.plugins.bandasOperativas;
   assert.equal(bandas850.soloSiVariable, 'temperature_850hPa');
@@ -111,15 +124,24 @@ const C = context.window.MetVlcComparador;
     .every(ds=>ds.metvlcVariable==='temperature_850hPa'));
   assert(elementos.notaMasa850.textContent.includes('GFS máx.'));
   assert(elementos.notaMasa850.textContent.includes('ECMWF máx.'));
+  assert(elementos.notaMasa850.textContent.includes('ICON-EU máx.'));
   assert(elementos.notaMasa850.textContent.includes('no confirman su origen sahariano'));
   assert(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden)
     .every(ds=>ds.label.startsWith('850 hPa')));
-  assert.equal(grafos.humedad.config.data.datasets.filter(ds=>!ds.hidden).length,2,
-    'HR 2 m GFS y ECMWF visibles por defecto');
+  assert.equal(grafos.humedad.config.data.datasets.filter(ds=>!ds.hidden).length,3,
+    'HR2m GFS, ECMWF e ICON-EU visibles por defecto');
   assert(grafos.humedad.config.data.datasets.filter(ds=>!ds.hidden)
     .every(ds=>ds.label.startsWith('Superficie (2 m)')));
   assert.equal(grafos.viento.config.data.datasets.filter(ds=>ds.hidden).length,0);
   assert(grafos.termico.config.data.datasets.some(ds=>ds.label==='500 hPa · ECMWF'&&ds.borderDash.length));
+  assert(grafos.termico.config.data.datasets.some(ds=>
+    ds.label==='850 hPa · ICON-EU' &&
+    JSON.stringify(Array.from(ds.borderDash))==='[2,4]'));
+  assert(elementos.estadoComparacion.textContent.includes('ICON-EU'));
+  assert(elementos.estadoComparacion.textContent.includes('5 días'));
+  assert(elementos.notaHumedad700.textContent.includes('ICON-EU'));
+  assert.equal(grafos.termico.config.data.datasets.find(ds=>ds.label==='850 hPa · ICON-EU').data[1],
+    null);
   assert(grafos.viento.config.data.datasets.some(ds=>ds.label==='Rachas 10 m · GFS'&&!ds.borderDash.length));
   assert(!Object.hasOwn(grafos,'cape'),'La inestabilidad no se reconstruye');
   assert(elementos.estadoComparacion.textContent.includes('GFS'));
@@ -147,6 +169,7 @@ const C = context.window.MetVlcComparador;
     'AROME: 850 hPa visible por defecto');
   assert(elementos.notaMasa850.textContent.includes('AROME máx.'));
   assert(!elementos.notaMasa850.textContent.includes('ECMWF máx.'));
+  assert(!elementos.notaMasa850.textContent.includes('ICON-EU máx.'));
   assert.equal(grafos.humedad.config.data.datasets.filter(ds=>!ds.hidden).length,1,
     'AROME: HR 2 m visible por defecto');
   assert(!grafos.termico.config.data.datasets.some(ds=>ds.borderDash.length),'AROME sin rayas ECMWF');
@@ -170,6 +193,12 @@ const C = context.window.MetVlcComparador;
   assert.equal(sinTemp.dpv[1],null);
   const noPerfil = C.calcularDpvArome(null, tiempos);
   assert.deepEqual(Array.from(noPerfil.dpv), [null,null], 'Sin perfil AROME, no usar GFS');
+  // Si ICON falla, deben mantenerse intactas las curvas y los valores GFS/ECMWF.
+  iconDisponible = false;
+  const degradado = await C.consultarGlobales(39.47, -0.37, 7, tiempos);
+  assert(degradado.gfs && degradado.ecmwf);
+  assert.equal(degradado.icon, null);
+  assert(degradado.errores.some(x=>x.startsWith('ICON-EU:')));
 
-  console.log('OK: 2 opciones, cuatro gráficas comparativas, 850 hPa/HR2m visibles y DPV solo AROME; inestabilidad intacta');
+  console.log('OK: 2 opciones, GFS/ECMWF/ICON-EU independientes, gráficas de tres modelos, horizonte ICON y DPV AROME intacto');
 })().catch(err=>{console.error(err);process.exitCode=1;});
