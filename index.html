@@ -53,7 +53,7 @@
           <option value="ncep_gfs_seamless" selected>Modelos globales · GFS + ECMWF</option>
           <option value="meteofrance_seamless">AROME · 2,5 km (48 h)</option>
         </select>
-        <small id="ayudaModelo">Comparación simultánea GFS–ECMWF. El resumen operativo utiliza GFS como referencia.</small>
+        <small id="ayudaModelo">Comparación GFS–ECMWF IFS 0,25° (~25 km). El resumen operativo utiliza GFS como referencia.</small>
       </div>
 
       <button id="btnUbicacion" class="boton-secundario" type="button">Usar mi ubicación</button>
@@ -494,7 +494,7 @@
   <footer>
     <p><strong>Predicción automática:</strong> <span id="modeloFuente">Auto · resolución variable</span>, suministrada mediante Open-Meteo.</p>
     <p><strong>Cartografía:</strong> OpenStreetMap / OpenTopoMap. Límite provincial mediante servicio cartográfico público.</p>
-    <p>Las tres gráficas comparativas utilizan niveles y variables propios de GFS y ECMWF; en modo AROME se usan sus series nativas, hasta 48 horas. En modo global el resumen operativo, la precipitación y el DPV utilizan GFS como referencia. El CAPE del meteograma es el valor nativo de AROME France 2,5 km; CIN y LI se calculan con el perfil AROME. Dentro del Skew-T, el SBCAPE/CIN y los niveles termodinámicos se calculan desde el perfil y estos niveles se expresan en hPa y metros AGL. El perfil vertical y el Skew-T usan <span id="fuentePerfilPie">el modelo correspondiente</span>: GFS en modo global y AROME France en modo AROME.</p>
+    <p>Las tres gráficas comparativas usan GFS y ECMWF IFS 0,25° (~25 km), cuyos resultados no tienen la misma resolución espacial; en modo AROME se usan sus series nativas, hasta 48 horas. En modo global el resumen operativo, la precipitación y el DPV utilizan GFS como referencia. El CAPE del meteograma es el valor nativo de AROME France 2,5 km; CIN y LI se calculan con el perfil AROME. Dentro del Skew-T, el SBCAPE/CIN y los niveles termodinámicos se calculan desde el perfil y estos niveles se expresan en hPa y metros AGL. El perfil vertical y el Skew-T usan <span id="fuentePerfilPie">el modelo correspondiente</span>: GFS en modo global y AROME France en modo AROME.</p>
     <p>Observaciones de estaciones: AEMET OpenData y SiAR-MAPA cuando los archivos actualizados están disponibles. Información orientativa; los avisos y predicciones oficiales corresponden a AEMET.</p>
   </footer>
 
