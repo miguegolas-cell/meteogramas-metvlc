@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION_METVLC = '6.9.6';
+const VERSION_METVLC = '6.9.7';
 
 const CONFIG = {
   puntoInicial: { lat: 39.4699, lon: -0.3763, nombre: 'València' },
@@ -62,7 +62,7 @@ const CONFIG = {
       maxDias: 2,
       probPrecipitacion: false,
       variablesAvanzadas: [],
-      ayuda: 'AROME HD a 0,01° durante 48 horas: superficie, DPV y CAPE nativos del HD. CIN, LI y perfil isobárico no disponibles en la distribución pública HD; no se sustituyen con AROME 2,5 km.'
+      ayuda: 'AROME HD 1,3 km (48 h): superficie, DPV y CAPE nativos HD. T850/T500/HR700, CIN/LI y perfil vertical: AROME 2,5 km explícito. PBL: estimación orientativa del perfil 2,5 km cuando haya datos suficientes (no nativa).'
     }
   }
 };
@@ -440,7 +440,7 @@ async function consultarPrediccion(lat, lon, nombre) {
     const consultas = await Promise.allSettled([
       esAromeHd ? Promise.resolve({}) : consultarVariablesAvanzadas(lat, lon, dias, modelo, datos.hourly.time),
       esAromeHd ? Promise.resolve({}) : consultarApoyoGfs(lat, lon, dias, datos.hourly.time),
-      esAromeHd ? Promise.resolve(null) : consultarPerfilSegunModelo(lat, lon, dias, modelo),
+      consultarPerfilSegunModelo(lat, lon, dias, modelo),
       perfilPrincipalEsArome || esAromeHd
         ? Promise.resolve(null)
         : consultarPerfilArome(lat, lon, Math.min(2, dias)),
@@ -460,18 +460,10 @@ async function consultarPrediccion(lat, lon, nombre) {
     combinarDatosAvanzados(datos, datosAvanzados);
     normalizarDatosOpcionales(datos);
     if (esAromeHd) {
-      // CAPE sí es nativo de AROME HD 0,01°. SIN niveles isobáricos publicados.
-      // Evitar mezclas silenciosas con GFS o AROME 2,5 km en todas las alturas.
-      const vacio = Array(datos.hourly.time.length).fill(null);
-      datos.hourly.temperature_850hPa = [...vacio];
-      datos.hourly.temperature_500hPa = [...vacio];
-      datos.hourly.relative_humidity_700hPa = [...vacio];
-      datos.hourly.boundary_layer_height = [...vacio];
-      for (const campo of ['temperature_850hPa', 'temperature_500hPa',
-        'relative_humidity_700hPa', 'boundary_layer_height']) {
-        estado.fuentesVariables[campo] = 'AROME HD · no publicado';
-      }
+      // CAPE de HD permanece intocable: diagnósticos 2,5 km SOLO para
+      // CIN, LI, perfiles y PBL estimada.
       aplicarIndicesInestabilidadHd(datos);
+      aplicarComplementoVerticalArome25(datos, perfilAromeInestabilidad);
     } else {
       aplicarApoyoGfs(datos, apoyoGfs, modelo);
       aplicarIndicesInestabilidadArome(datos, perfilAromeInestabilidad);
@@ -665,12 +657,12 @@ async function solicitarGfsVariables(lat, lon, dias, variables, tiemposBase = nu
 function obtenerConfiguracionPerfil(modelo = obtenerModeloSeleccionado()) {
   if (modelo?.id === CONFIG.modeloAromeHd) {
     return {
-      id: 'arome_hd',
-      nombre: 'AROME HD 1,3 km · perfil isobárico no distribuido',
-      corto: 'AROME HD',
-      niveles: [],
+      id: 'arome',
+      nombre: 'Météo-France AROME France 2,5 km (apoyo vertical)',
+      corto: 'AROME 2,5',
+      niveles: CONFIG.nivelesPerfilArome,
       maxDias: 2,
-      motivo: 'sin perfil termodinámico HD público; no se utiliza AROME 2,5 km'
+      motivo: 'superficie/CAPE HD 1,3 km, perfil y CIN/LI de AROME 2,5 km; no es perfil HD'
     };
   }
   if (modelo?.id === 'meteofrance_seamless') {
@@ -715,7 +707,6 @@ function actualizarEtiquetasFuentePerfil(meta) {
 
 async function consultarPerfilSegunModelo(lat, lon, dias, modelo) {
   const configuracion = obtenerConfiguracionPerfil(modelo);
-  if (configuracion.id === 'arome_hd') return null;
   const datosPerfil = configuracion.id === 'arome'
     ? await consultarPerfilArome(lat, lon, Math.min(dias, configuracion.maxDias))
     : await consultarPerfilGfs(lat, lon, Math.min(dias, configuracion.maxDias));
@@ -1102,6 +1093,113 @@ function aplicarIndicesInestabilidadHd(datos) {
   recalcularCapeDiarioArome(datos);
 }
 
+// Complemento exclusivamente del producto isobárico AROME 2,5 km.
+// Los datos de superficie y el CAPE HD no se sobrescriben.
+function aplicarComplementoVerticalArome25(datos, perfil) {
+  const h = datos.hourly;
+  const tiempos = h.time || [];
+  const vacio = () => Array(tiempos.length).fill(null);
+  const vars = [
+    'temperature_850hPa', 'temperature_500hPa', 'relative_humidity_700hPa'
+  ];
+  for (const variable of vars) {
+    h[variable] = perfil?.hourly?.time?.length
+      ? alinearSerie(tiempos, perfil.hourly.time, perfil.hourly[variable] || [])
+        .map(v => v == null || !Number.isFinite(Number(v)) ? null : Number(v))
+      : vacio();
+    estado.fuentesVariables[variable] = serieTieneDatos(h[variable])
+      ? 'AROME 2,5 km · perfil' : 'AROME 2,5 km · sin datos';
+  }
+  h.convective_inhibition = vacio();
+  h.lifted_index = vacio();
+  h.boundary_layer_height = vacio();
+  estado.fuentesVariables.convective_inhibition = 'AROME 2,5 km · perfil termodinámico';
+  estado.fuentesVariables.lifted_index = 'AROME 2,5 km · perfil termodinámico';
+  estado.fuentesVariables.boundary_layer_height = 'AROME 2,5 km · PBL estimada (Richardson 0,25)';
+  if (!perfil?.hourly?.time?.length) return;
+  const indices = new Map(perfil.hourly.time.map((t, i) => [t, i]));
+  const elevacion = Number(perfil.elevation ?? datos.elevation ?? 0);
+  for (let i=0; i<tiempos.length; i++) {
+    const j = indices.get(tiempos[i]);
+    if (j === undefined) continue;
+    const niveles = extraerNivelesPerfilConElevacion(perfil, j, elevacion);
+    if (niveles.length >= 5) {
+      const termodinamico = calcularDiagnosticoTermodinamico(
+        perfil, j, niveles, elevacion);
+      if (termodinamico) {
+        h.convective_inhibition[i] = numeroSeguro(termodinamico.cin);
+        const t500 = interpolarLogPresion(500, termodinamico.perfil, 'temperatura');
+        const parcela500 = interpolarLogPresion(500, termodinamico.perfil, 'parcela');
+        h.lifted_index[i] = t500 == null || parcela500 == null
+          ? null : t500 - parcela500;
+      }
+    }
+    h.boundary_layer_height[i] = estimarPblRichardsonArome25(perfil, j, elevacion);
+  }
+  for(const variable of ['convective_inhibition','lifted_index','boundary_layer_height']) {
+    if (!serieTieneDatos(h[variable])) estado.fuentesVariables[variable] += ' · sin datos';
+  }
+}
+
+// Altura de capa límite estimada mediante Richardson volumétrico:
+// RiB(z)=g*z*(θv(z)-θv0)/(θv0*[(u(z)-u10)^2+(v(z)-v10)^2]).
+// Buscar primer cruce de RiB=0,25, con alturas geopotenciales nativas.
+// Es una estimación exploratoria; NO es la PBL nativa del modelo AROME.
+function estimarPblRichardsonArome25(perfil, indice, elevacion) {
+  const h=perfil?.hourly;
+  if (!h?.time?.length) return null;
+  const t0=numeroSeguro(h.temperature_2m?.[indice]);
+  const hr0=numeroSeguro(h.relative_humidity_2m?.[indice]);
+  const p0=numeroSeguro(h.surface_pressure?.[indice]);
+  const v0=numeroSeguro(h.wind_speed_10m?.[indice]);
+  const d0=numeroSeguro(h.wind_direction_10m?.[indice]);
+  if ([t0,hr0,p0,v0,d0].some(v=>v==null) || p0<500 || p0>1100 ||
+      hr0<=0 || hr0>100) return null;
+  const td0=numeroSeguro(h.dew_point_2m?.[indice])
+    ?? calcularPuntoRocio(t0,hr0);
+  const w0=razonMezclaDesdeRocio(p0,td0);
+  const thetaV0=temperaturaVirtual(t0+273.15,w0)
+    * Math.pow(1000/p0,TERMO.kappa);
+  const viento=(velocidad,direccion)=>{
+    const rad=direccion*Math.PI/180;
+    return {u:-velocidad*Math.sin(rad)/3.6,
+      v:-velocidad*Math.cos(rad)/3.6};
+  };
+  const b=viento(v0,d0);
+  const niveles=CONFIG.nivelesPerfilArome.map(p=>{
+    const temp=numeroSeguro(h['temperature_'+p+'hPa']?.[indice]);
+    const td=numeroSeguro(h['dew_point_'+p+'hPa']?.[indice]);
+    const hum=numeroSeguro(h['relative_humidity_'+p+'hPa']?.[indice]);
+    const zReal=numeroSeguro(h['geopotential_height_'+p+'hPa']?.[indice]);
+    const vel=numeroSeguro(h['wind_speed_'+p+'hPa']?.[indice]);
+    const dir=numeroSeguro(h['wind_direction_'+p+'hPa']?.[indice]);
+    const z=zReal==null?null:zReal-elevacion;
+    if ([temp,z,vel,dir].some(v=>v==null) || z<40 || z>4000 ||
+        p>=p0 || (td==null && hum==null)) return null;
+    const rocio=td??calcularPuntoRocio(temp,hum);
+    const thetaV=temperaturaVirtual(temp+273.15,razonMezclaDesdeRocio(p,rocio))
+      *Math.pow(1000/p,TERMO.kappa);
+    const uv=viento(vel,dir);
+    const cizalladura=Math.pow(uv.u-b.u,2)+Math.pow(uv.v-b.v,2);
+    const ri=(9.80665/thetaV0)*(thetaV-thetaV0)*(z-2)/
+      Math.max(1,cizalladura);
+    return Number.isFinite(ri)?{z,ri}:null;
+  }).filter(Boolean).sort((a,b)=>a.z-b.z);
+  // No dar un valor puntual si faltan datos en la capa baja.
+  if (!niveles.length || niveles[0].z>600) return null;
+  let previo={z:2,ri:0};
+  for(const nivel of niveles) {
+    if (nivel.ri>=0.25 && previo.ri<0.25) {
+      const fraccion=(0.25-previo.ri)/(nivel.ri-previo.ri);
+      const altura=previo.z+fraccion*(nivel.z-previo.z);
+      return Number.isFinite(altura)&&altura>=40&&altura<=3500
+        ? Math.round(altura):null;
+    }
+    previo=nivel;
+  }
+  return null; // No extrapolar por encima del último nivel.
+}
+
 function aplicarDpvArome(datos, perfilArome) {
   const tiempos = datos?.hourly?.time || [];
   const calculado = window.MetVlcComparador.calcularDpvArome(perfilArome, tiempos);
@@ -1275,9 +1373,12 @@ function actualizarGraficos(datos) {
 
   crearGraficoOpcional({
     clave: 'pbl', canvasId: 'graficoPbl', estadoId: 'sinDatosPbl', etiquetas,
-    datos: h.boundary_layer_height, etiqueta: `Altura PBL · ${estado.fuentesVariables.boundary_layer_height || modelo.corto}`, color: COLORES.pbl, tipo: 'line', unidad: 'm',
+    datos: h.boundary_layer_height, etiqueta: estado.modelo === CONFIG.modeloAromeHd
+      ? 'PBL estimada (Richardson 0,25) · perfil AROME 2,5 km'
+      : `Altura PBL · ${estado.fuentesVariables.boundary_layer_height || modelo.corto}`,
+    color: COLORES.pbl, tipo: 'line', unidad: 'm',
     mensaje: estado.modelo === CONFIG.modeloAromeHd
-      ? 'PBL de AROME HD no disponible en la distribución pública. No se usa un modelo distinto.'
+      ? 'No se puede estimar PBL con suficiente fiabilidad desde el perfil AROME 2,5 km (Richardson 0,25). No se emplea PBL de GFS ni se inventan valores.'
       : 'No se ha podido obtener altura de la PBL del modelo principal ni del apoyo GFS.'
   });
 }
@@ -1430,7 +1531,7 @@ function actualizarGraficoCin(h, etiquetas, modelo) {
 
   if (fuenteTexto) {
     fuenteTexto.textContent = estado.modelo === CONFIG.modeloAromeHd
-      ? 'AROME HD 1,3 km · CIN no calculable: el perfil termodinámico completo HD no está disponible en esta fuente.'
+      ? 'CIN derivado exclusivamente del perfil termodinámico AROME 2,5 km (apoyo al modo HD). El CAPE sigue siendo nativo de AROME HD 1,3 km. Signo negativo: cuanto más negativo, mayor inhibición.'
       : 'AROME France 2,5 km · CIN calculado desde el mismo perfil termodinámico que CAPE. Se representa con signo negativo: 0 J/kg = sin inhibición; cuanto más negativo, mayor inhibición. El eje temporal se limita a las horas con datos AROME disponibles.';
   }
 
@@ -1441,7 +1542,7 @@ function actualizarGraficoCin(h, etiquetas, modelo) {
     }
     canvas.hidden = true;
     aviso.textContent = estado.modelo === CONFIG.modeloAromeHd
-      ? 'Sin CIN AROME HD: no se distribuye el perfil vertical necesario. No se usa AROME 2,5 km.'
+      ? 'Sin CIN de AROME 2,5 km: no se ha recibido un perfil complementario válido. CAPE HD se mantiene.'
       : 'AROME no ha devuelto un perfil válido para calcular CIN en este punto/hora.';
     aviso.hidden = false;
     return;
@@ -1513,7 +1614,7 @@ function actualizarGraficoLi(h, etiquetas, modelo) {
     if (estado.graficos.li) { estado.graficos.li.destroy(); delete estado.graficos.li; }
     canvas.hidden = true;
     aviso.textContent = estado.modelo === CONFIG.modeloAromeHd
-      ? 'Sin Lifted Index AROME HD: falta el perfil isobárico necesario. No se usa AROME 2,5 km.'
+      ? 'Sin LI AROME 2,5 km: no se ha recibido un perfil vertical válido. CAPE HD permanece disponible.'
       : 'AROME no ha devuelto un perfil válido para calcular Lifted Index en este punto/hora.';
     aviso.hidden = false;
     return;
@@ -1908,7 +2009,9 @@ function actualizarPerfilVertical() {
 }
 
 function extraerNivelesPerfil(perfil, indice) {
-  const elevacion = Number(estado.datos?.elevation ?? perfil.elevation ?? 0);
+  const usarPerfil = estado.modelo === CONFIG.modeloAromeHd && perfil?.metvlcPerfil?.id === 'arome';
+  const elevacion = Number((usarPerfil ? perfil.elevation : estado.datos?.elevation)
+    ?? perfil.elevation ?? 0);
   return extraerNivelesPerfilConElevacion(perfil, indice, elevacion);
 }
 
@@ -2059,7 +2162,10 @@ function construirPresionesDensas(pSuperficie, pTope, extras = []) {
 }
 
 function calcularDiagnosticoTermodinamico(perfil, indice, niveles, elevacionForzada = null) {
-  const elevacion = elevacionForzada == null ? Number(estado.datos?.elevation ?? perfil.elevation ?? 0) : Number(elevacionForzada);
+  const usarPerfil = estado.modelo === CONFIG.modeloAromeHd && perfil?.metvlcPerfil?.id === 'arome';
+  const elevacion = elevacionForzada == null
+    ? Number((usarPerfil ? perfil.elevation : estado.datos?.elevation) ?? perfil.elevation ?? 0)
+    : Number(elevacionForzada);
   const t0 = numeroSeguro(perfil.hourly.temperature_2m?.[indice]);
   const hr0 = numeroSeguro(perfil.hourly.relative_humidity_2m?.[indice]);
   const td0 = numeroSeguro(perfil.hourly.dew_point_2m?.[indice]) ?? (t0 != null && hr0 != null ? calcularPuntoRocio(t0, hr0) : null);

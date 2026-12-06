@@ -1,3 +1,16 @@
+# MetVlc 6.9.7 · Complemento vertical AROME 2,5 km en modo HD
+
+La opción independiente **AROME HD 1,3 km** mantiene T2m/HR2m, viento, rachas, precipitación, DPV calculado y **CAPE nativo** de su fuente HD (0,01°, 48h). Ante la ausencia actual de niveles isobáricos HD en las distribuciones públicas Open-Meteo y Météo-France, el usuario ha solicitado volver a disponer de las variables de altura y los diagnósticos de AROME 2,5 km, **siempre identificados como complemento y sin fusionar índices**:
+
+- T850, T500, HR700, CIN y LI, Skew-T y hodógrafa: exclusivamente del **perfil AROME France 2,5 km** consultado por separado, con alineación horaria, sin utilizar GFS como sustituto. Si el perfil 2,5 km falla, las curvas e índices de altura quedan sin datos; **CAPE HD y variables de superficie HD permanecen intactos**.
+- CIN y LI se calculan con T/HR y perfil de presión de AROME 2,5 km y con la elevación de la malla vertical 2,5 km (no con la elevación de la malla HD). Los valores de CAPE nativos de HD **no se recalculan ni sustituyen** al extraer CIN/LI.
+- La **PBL nativa** de AROME 2,5 km no está disponible en Open-Meteo: dos consultas directas a \`/v1/meteofrance\` y \`/v1/forecast\` con \`models=meteofrance_arome_france0025&hourly=boundary_layer_height\` devolvieron 48 valores \`null\`.
+- Para disponer de un gráfico PBL sin inventar datos del proveedor, en modo HD se ofrece una **estimación orientativa de PBL mediante Richardson volumétrico (RiB crítico = 0,25)** a partir de temperatura, humedad, viento y geopotenciales nativos del perfil AROME 2,5 km. Requiere niveles de altura baja suficientes y cruce válido del umbral; si no, valor \`null\`. No es la PBL calculada nativamente por AROME, ni una observación, ni una salida oficial. La discretización vertical limita su fiabilidad, especialmente de noche, en estabilidad y zonas de relieve.
+- En la gráfica de temperatura de modo HD se muestra por defecto **T2m HD** para conservar la fuente principal; T850 y T500 de 2,5 km son activables desde leyenda. HR2m HD visible, HR700 de 2,5 km activable. Todos los títulos de series incluyen fuente/resolución.
+- Los otros modos (AROME 2,5 km y comparativa GFS/ECMWF/ICON-EU) conservan sus fuentes originales. La alternativa oficial de Météo-France por GRIB/API no ofrece, en los productos 0,01° publicados, un paquete isobárico completo HD para reemplazar estas series.
+
+## Historial
+
 # MetVlc 6.9.6 · Inestabilidad estrictamente AROME HD en modo HD
 
 ## Verificación y límites de datos

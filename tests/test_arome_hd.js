@@ -16,15 +16,15 @@ assert.deepEqual(seleccion,[
 assert(html.includes('AROME HD · 1,3 km (48 h)'));
 assert(html.includes('malla API ~1,5 km'));
 assert(html.includes('DPV calculado hora a hora'));
-assert(html.includes('app-v684.js?v=6.9.6'));
-assert(html.includes('comparativas-v1.js?v=1.6.0'));
+assert(html.includes('app-v684.js?v=6.9.7'));
+assert(html.includes('comparativas-v1.js?v=1.7.0'));
 assert(html.includes('umbrales-v1.js?v=1.2.0'));
 const required=[
   'const esHd = modelo.id === CONFIG.modeloAromeHd',
   "const url = new URL(esArome || esHd ? CONFIG.apiPerfilArome : CONFIG.apiForecast)",
   "// AROME HD publica CAPE nativo; no necesita un perfil 2,5 km.",
   "if (esHd) daily.splice(daily.indexOf('cape_max'), 1)",
-  "datos.hourly.temperature_850hPa = [...vacio]",
+  "aplicarComplementoVerticalArome25(datos, perfilAromeInestabilidad)",
   "modelo.id === CONFIG.modeloAromeHd",
   "applyIndicesInestabilidadArome", // handled separately below
 ];
@@ -68,10 +68,10 @@ assert(lowUrl.searchParams.get('hourly').split(',').includes('cape'));
 assert(lowUrl.searchParams.get('daily').split(',').includes('cape_max'));
 const hdProfile=vm.runInContext(
   "obtenerConfiguracionPerfil(CONFIG.modelos.meteofrance_arome_france_hd)",sandbox);
-assert.equal(hdProfile.id,'arome_hd');
+assert.equal(hdProfile.id,'arome');
 assert.equal(hdProfile.maxDias,2);
-assert(hdProfile.nombre.includes('perfil isobárico no distribuido'));
-assert(hdProfile.motivo.includes('no se utiliza AROME 2,5 km'));
+assert(hdProfile.nombre.includes('2,5 km (apoyo vertical)'));
+assert(hdProfile.motivo.includes('no es perfil HD'));
 const lowProfile=vm.runInContext(
   "obtenerConfiguracionPerfil(CONFIG.modelos.meteofrance_seamless)",sandbox);
 assert.equal(lowProfile.id,'arome');
@@ -116,7 +116,7 @@ assert.deepEqual(hdData.daily.cape_max,[150]);
 assert.equal(hdContext.estado.fuentesVariables.cape,'AROME HD 0,01° · CAPE nativo');
 assert(hdContext.estado.fuentesVariables.convective_inhibition.includes('sin perfil isobárico'));
 assert(hdContext.estado.fuentesVariables.lifted_index.includes('sin perfil isobárico'));
-assert(app.includes("esAromeHd ? Promise.resolve(null) : consultarPerfilSegunModelo"));
+assert(app.includes("consultarPerfilSegunModelo(lat, lon, dias, modelo)"));
 assert(app.includes("esAromeHd ? Promise.resolve({}) : consultarApoyoGfs"));
 
-console.log('OK: AROME HD 48h propio, CAPE nativo; CIN/LI/perfil HD sin datos, sin sustitución por 2,5 km.');
+console.log('OK: AROME HD 48h y CAPE nativos; perfil/CIN/LI 2,5 km, PBL Richardson estimada identificada.');

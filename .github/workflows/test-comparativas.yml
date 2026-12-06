@@ -9,6 +9,8 @@ on:
       - 'estilos-v684.css'
       - 'tests/test_comparativas.js'
       - 'tests/test_arome_hd.js'
+      - 'tests/test_vertical_arome25.js'
+      - 'tests/probe_pbl_arome25.py'
       - 'tests/probe_cape_hd.py'
       - 'tests/smoke_api_icon.py'
       - 'tests/smoke_api_arome_hd.py'
@@ -40,6 +42,7 @@ jobs:
           node tests/test_comparativas.js
           node tests/test_umbrales.js
           node tests/test_arome_hd.js
+          node tests/test_vertical_arome25.js
 
   # La API pública de Open-Meteo limita solicitudes (HTTP 429); la integración
   # con datos vivos se mantiene bajo ejecución manual, no bloquea cambios de UI.
@@ -90,3 +93,14 @@ jobs:
           python-version: '3.11'
       - name: Comprobar CAPE exclusivo del modelo AROME HD
         run: python tests/probe_cape_hd.py
+
+  probe-pbl-arome25:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Comprobar PBL AROME 2,5 km nativa sin mezclas
+        run: python tests/probe_pbl_arome25.py
