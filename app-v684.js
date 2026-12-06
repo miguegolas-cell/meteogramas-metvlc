@@ -1093,6 +1093,113 @@ function aplicarIndicesInestabilidadHd(datos) {
   recalcularCapeDiarioArome(datos);
 }
 
+// Complemento exclusivamente del producto isobárico AROME 2,5 km.
+// Los datos de superficie y el CAPE HD no se sobrescriben.
+function aplicarComplementoVerticalArome25(datos, perfil) {
+  const h = datos.hourly;
+  const tiempos = h.time || [];
+  const vacio = () => Array(tiempos.length).fill(null);
+  const vars = [
+    'temperature_850hPa', 'temperature_500hPa', 'relative_humidity_700hPa'
+  ];
+  for (const variable of vars) {
+    h[variable] = perfil?.hourly?.time?.length
+      ? alinearSerie(tiempos, perfil.hourly.time, perfil.hourly[variable] || [])
+        .map(v => v == null || !Number.isFinite(Number(v)) ? null : Number(v))
+      : vacio();
+    estado.fuentesVariables[variable] = serieTieneDatos(h[variable])
+      ? 'AROME 2,5 km · perfil' : 'AROME 2,5 km · sin datos';
+  }
+  h.convective_inhibition = vacio();
+  h.lifted_index = vacio();
+  h.boundary_layer_height = vacio();
+  estado.fuentesVariables.convective_inhibition = 'AROME 2,5 km · perfil termodinámico';
+  estado.fuentesVariables.lifted_index = 'AROME 2,5 km · perfil termodinámico';
+  estado.fuentesVariables.boundary_layer_height = 'AROME 2,5 km · PBL estimada (Richardson 0,25)';
+  if (!perfil?.hourly?.time?.length) return;
+  const indices = new Map(perfil.hourly.time.map((t, i) => [t, i]));
+  const elevacion = Number(perfil.elevation ?? datos.elevation ?? 0);
+  for (let i=0; i<tiempos.length; i++) {
+    const j = indices.get(tiempos[i]);
+    if (j === undefined) continue;
+    const niveles = extraerNivelesPerfilConElevacion(perfil, j, elevacion);
+    if (niveles.length >= 5) {
+      const termodinamico = calcularDiagnosticoTermodinamico(
+        perfil, j, niveles, elevacion);
+      if (termodinamico) {
+        h.convective_inhibition[i] = numeroSeguro(termodinamico.cin);
+        const t500 = interpolarLogPresion(500, termodinamico.perfil, 'temperatura');
+        const parcela500 = interpolarLogPresion(500, termodinamico.perfil, 'parcela');
+        h.lifted_index[i] = t500 == null || parcela500 == null
+          ? null : t500 - parcela500;
+      }
+    }
+    h.boundary_layer_height[i] = estimarPblRichardsonArome25(perfil, j, elevacion);
+  }
+  for(const variable of ['convective_inhibition','lifted_index','boundary_layer_height']) {
+    if (!serieTieneDatos(h[variable])) estado.fuentesVariables[variable] += ' · sin datos';
+  }
+}
+
+// Altura de capa límite estimada mediante Richardson volumétrico:
+// RiB(z)=g*z*(θv(z)-θv0)/(θv0*[(u(z)-u10)^2+(v(z)-v10)^2]).
+// Buscar primer cruce de RiB=0,25, con alturas geopotenciales nativas.
+// Es una estimación exploratoria; NO es la PBL nativa del modelo AROME.
+function estimarPblRichardsonArome25(perfil, indice, elevacion) {
+  const h=perfil?.hourly;
+  if (!h?.time?.length) return null;
+  const t0=numeroSeguro(h.temperature_2m?.[indice]);
+  const hr0=numeroSeguro(h.relative_humidity_2m?.[indice]);
+  const p0=numeroSeguro(h.surface_pressure?.[indice]);
+  const v0=numeroSeguro(h.wind_speed_10m?.[indice]);
+  const d0=numeroSeguro(h.wind_direction_10m?.[indice]);
+  if ([t0,hr0,p0,v0,d0].some(v=>v==null) || p0<500 || p0>1100 ||
+      hr0<=0 || hr0>100) return null;
+  const td0=numeroSeguro(h.dew_point_2m?.[indice])
+    ?? calcularPuntoRocio(t0,hr0);
+  const w0=razonMezclaDesdeRocio(p0,td0);
+  const thetaV0=temperaturaVirtual(t0+273.15,w0)
+    * Math.pow(1000/p0,TERMO.kappa);
+  const viento=(velocidad,direccion)=>{
+    const rad=direccion*Math.PI/180;
+    return {u:-velocidad*Math.sin(rad)/3.6,
+      v:-velocidad*Math.cos(rad)/3.6};
+  };
+  const b=viento(v0,d0);
+  const niveles=CONFIG.nivelesPerfilArome.map(p=>{
+    const temp=numeroSeguro(h['temperature_'+p+'hPa']?.[indice]);
+    const td=numeroSeguro(h['dew_point_'+p+'hPa']?.[indice]);
+    const hum=numeroSeguro(h['relative_humidity_'+p+'hPa']?.[indice]);
+    const zReal=numeroSeguro(h['geopotential_height_'+p+'hPa']?.[indice]);
+    const vel=numeroSeguro(h['wind_speed_'+p+'hPa']?.[indice]);
+    const dir=numeroSeguro(h['wind_direction_'+p+'hPa']?.[indice]);
+    const z=zReal==null?null:zReal-elevacion;
+    if ([temp,z,vel,dir].some(v=>v==null) || z<40 || z>4000 ||
+        p>=p0 || (td==null && hum==null)) return null;
+    const rocio=td??calcularPuntoRocio(temp,hum);
+    const thetaV=temperaturaVirtual(temp+273.15,razonMezclaDesdeRocio(p,rocio))
+      *Math.pow(1000/p,TERMO.kappa);
+    const uv=viento(vel,dir);
+    const cizalladura=Math.pow(uv.u-b.u,2)+Math.pow(uv.v-b.v,2);
+    const ri=(9.80665/thetaV0)*(thetaV-thetaV0)*(z-2)/
+      Math.max(1,cizalladura);
+    return Number.isFinite(ri)?{z,ri}:null;
+  }).filter(Boolean).sort((a,b)=>a.z-b.z);
+  // No dar un valor puntual si faltan datos en la capa baja.
+  if (!niveles.length || niveles[0].z>600) return null;
+  let previo={z:2,ri:0};
+  for(const nivel of niveles) {
+    if (nivel.ri>=0.25 && previo.ri<0.25) {
+      const fraccion=(0.25-previo.ri)/(nivel.ri-previo.ri);
+      const altura=previo.z+fraccion*(nivel.z-previo.z);
+      return Number.isFinite(altura)&&altura>=40&&altura<=3500
+        ? Math.round(altura):null;
+    }
+    previo=nivel;
+  }
+  return null; // No extrapolar por encima del último nivel.
+}
+
 function aplicarDpvArome(datos, perfilArome) {
   const tiempos = datos?.hourly?.time || [];
   const calculado = window.MetVlcComparador.calcularDpvArome(perfilArome, tiempos);
