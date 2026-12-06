@@ -254,7 +254,7 @@
         <article class="grafico grafico-comparativo">
           <div class="titulo-grafico">
             <h3>1.1 Temperatura a 2 m, 850 hPa y 500 hPa</h3>
-            <p>Por defecto se muestra T850 en la comparación global y en AROME 2,5 km; en AROME HD se muestra T2m propia del modelo. Las franjas T850 (20–24, 24–28 y ≥28 °C) son orientativas. GFS continuo, ECMWF discontinuo e ICON-EU punteado en modo comparativo. En HD, T850 y T500 no se muestran mientras no exista un perfil isobárico HD publicado.</p>
+            <p>Por defecto se muestra T850 en la comparación global y en AROME 2,5 km; en AROME HD se muestra T2m propia del modelo. Las franjas T850 (20–24, 24–28 y ≥28 °C) son orientativas. GFS continuo, ECMWF discontinuo e ICON-EU punteado en modo comparativo. En modo HD, T850 y T500 proceden del perfil AROME 2,5 km, identificadas por separado y activables desde la leyenda.</p>
           </div>
           <div class="lienzo"><canvas id="graficoTermico"></canvas></div>
           <p id="estadoTemp850" class="nota-variable" hidden></p>
@@ -313,7 +313,7 @@
         <div class="separador-seccion">
           <p class="etiqueta">INESTABILIDAD Y CAPA LÍMITE</p>
           <h3>5. Parámetros de inestabilidad</h3>
-          <p>CAPE nativo exclusivamente del modelo elegido: AROME HD 1,3 km cuando se selecciona HD, o AROME 2,5 km en los demás modos. En AROME HD, CIN y LI no se muestran porque faltan campos isobáricos HD suficientes para calcularlos. No se utilizan índices AROME 2,5 km ni GFS como sustitutos. La PBL conserva su fuente independiente cuando está disponible; en HD sin datos, no se sustituye.</p>
+          <p>CAPE nativo exclusivamente del modelo elegido: AROME HD 1,3 km cuando se selecciona HD, o AROME 2,5 km en los demás modos. En modo AROME HD se mantiene CAPE nativo del HD, mientras que CIN y LI se calculan con el perfil AROME 2,5 km (indicados como complemento). La PBL del modo HD es una estimación con Richardson 0,25 desde el perfil 2,5 km, no una salida nativa. Los parámetros no disponibles se indican sin inventar datos.</p>
           <p id="estadoVariablesAvanzadas" class="estado-variables">Comprobando variables disponibles…</p>
         </div>
 
@@ -339,7 +339,7 @@
             <canvas id="graficoCin"></canvas>
             <div id="sinDatosCin" class="sin-datos" hidden></div>
           </div>
-          <p id="fuenteCin" class="nota-variable">CIN calculado desde AROME 2,5 km en los demás modos; sin datos en AROME HD hasta disponer de un perfil isobárico HD.</p>
+          <p id="fuenteCin" class="nota-variable">CIN derivado del perfil AROME 2,5 km. En modo HD, el CAPE se mantiene independiente y procede del HD 1,3 km.</p>
           <p class="escala-operativa">Escala operativa MetVlc: inhibición escasa 0 a −15, débil −15 a −35, moderada −35 a −75, fuerte −75 a −125 y muy fuerte &lt;−125 J/kg.</p>
         </article>
 
@@ -358,7 +358,7 @@
         <article class="grafico">
           <div class="titulo-grafico">
             <h3>5.4 Altura de la capa límite (PBL)</h3>
-            <p>Profundidad prevista de la capa límite planetaria, en metros</p>
+            <p>En modo HD: estimación orientativa a partir del perfil AROME 2,5 km mediante Richardson volumétrico (umbral 0,25), no una salida nativa del modelo. Si no existen niveles suficientes, se indica sin datos.</p>
           </div>
           <div class="lienzo">
             <canvas id="graficoPbl"></canvas>
@@ -373,7 +373,7 @@
         <div>
           <p class="etiqueta">PERFIL VERTICAL DEL MODELO</p>
           <h2>6. Perfil tipo radiosondeo</h2>
-          <p id="descripcionPerfil" class="descripcion-seccion">El perfil vertical utiliza GFS en modo global y AROME 2,5 km cuando se selecciona ese modelo. AROME HD 1,3 km no dispone de perfil isobárico completo distribuido: el Skew-T y la hodógrafa vertical quedarán sin datos, sin sustitución por 2,5 km.</p>
+          <p id="descripcionPerfil" class="descripcion-seccion">El perfil vertical utiliza GFS en modo global y AROME 2,5 km en el modo correspondiente. Al seleccionar AROME HD 1,3 km, el Skew-T y la hodógrafa se ofrecen desde AROME 2,5 km como complemento explícito (no son perfiles HD); CAPE del meteograma permanece HD.</p>
         </div>
         <div class="control control-hora-perfil">
           <label for="horaPerfil">Fecha y hora del perfil</label>
@@ -550,7 +550,7 @@
   <footer>
     <p><strong>Predicción automática:</strong> <span id="modeloFuente">Auto · resolución variable</span>, suministrada mediante Open-Meteo.</p>
     <p><strong>Cartografía:</strong> OpenStreetMap / OpenTopoMap. Límite provincial mediante servicio cartográfico público.</p>
-    <p>Las cuatro gráficas comparativas (temperaturas, humedad, viento y precipitaciones) utilizan GFS, ECMWF IFS 0,25° (~25 km) e ICON-EU (~6,5 km; pronóstico limitado a 5 días), con resoluciones espaciales distintas. Hay dos opciones AROME independientes: AROME 2,5 km y AROME HD 1,3 km (malla API ~1,5 km), ambas limitadas a 48 horas. Con AROME HD, las variables de superficie, el DPV calculado y el CAPE nativo proceden de HD 0,01°. CIN, LI, T850, T500, HR700 y perfiles verticales no se muestran porque los paquetes públicos HD no ofrecen los niveles isobáricos completos necesarios; no se sustituyen con AROME 2,5 km. En modo global, el resumen operativo y la dirección del viento utilizan GFS como referencia; el DPV se calcula con AROME 2,5 km, sin sustituir sus datos por otros modelos. En modo HD el CAPE del meteograma es nativo de AROME HD; en los demás modos utiliza AROME 2,5 km. CIN y LI se calculan únicamente con el perfil AROME 2,5 km cuando no se ha seleccionado HD. Dentro del Skew-T, el SBCAPE/CIN y los niveles termodinámicos se calculan desde el perfil y estos niveles se expresan en hPa y metros AGL. El perfil vertical y el Skew-T usan <span id="fuentePerfilPie">el modelo correspondiente</span>: GFS en modo global y AROME France en modo AROME.</p>
+    <p>Las cuatro gráficas comparativas (temperaturas, humedad, viento y precipitaciones) utilizan GFS, ECMWF IFS 0,25° (~25 km) e ICON-EU (~6,5 km; pronóstico limitado a 5 días), con resoluciones espaciales distintas. Hay dos opciones AROME independientes: AROME 2,5 km y AROME HD 1,3 km (malla API ~1,5 km), ambas limitadas a 48 horas. Con AROME HD, las variables de superficie, el DPV calculado y el CAPE nativo proceden de HD 0,01°. CIN, LI, T850, T500, HR700, Skew-T y hodógrafa se obtienen del perfil AROME 2,5 km y se identifican claramente. La PBL es una estimación de Richardson volumétrico 0,25 con viento y termodinámica del perfil AROME 2,5 km, no una PBL nativa; en ausencia de datos suficientes no se representa. En modo global, el resumen operativo y la dirección del viento utilizan GFS como referencia; el DPV se calcula con AROME 2,5 km, sin sustituir sus datos por otros modelos. En modo HD el CAPE del meteograma es nativo de AROME HD; en los demás modos utiliza AROME 2,5 km. CIN y LI se calculan siempre con el perfil AROME 2,5 km, también cuando se ha seleccionado HD, sin modificar el CAPE HD. Dentro del Skew-T, el SBCAPE/CIN y los niveles termodinámicos se calculan desde el perfil y estos niveles se expresan en hPa y metros AGL. El perfil vertical y el Skew-T usan <span id="fuentePerfilPie">el modelo correspondiente</span>: GFS en modo global y AROME France en modo AROME.</p>
     <p>Observaciones de estaciones: AEMET OpenData y SiAR-MAPA cuando los archivos actualizados están disponibles. Información orientativa; los avisos y predicciones oficiales corresponden a AEMET.</p>
   </footer>
 
@@ -558,8 +558,8 @@
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-  <script src="app-v684.js?v=6.9.6"></script>
-  <script src="comparativas-v1.js?v=1.6.0"></script>
+  <script src="app-v684.js?v=6.9.7"></script>
+  <script src="comparativas-v1.js?v=1.7.0"></script>
   <script src="umbrales-v1.js?v=1.2.0"></script>
   <script src="vegetacion-v1.js?v=1.0.0"></script>
 </body>
