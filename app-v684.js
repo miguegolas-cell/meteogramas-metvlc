@@ -1373,9 +1373,12 @@ function actualizarGraficos(datos) {
 
   crearGraficoOpcional({
     clave: 'pbl', canvasId: 'graficoPbl', estadoId: 'sinDatosPbl', etiquetas,
-    datos: h.boundary_layer_height, etiqueta: `Altura PBL · ${estado.fuentesVariables.boundary_layer_height || modelo.corto}`, color: COLORES.pbl, tipo: 'line', unidad: 'm',
+    datos: h.boundary_layer_height, etiqueta: estado.modelo === CONFIG.modeloAromeHd
+      ? 'PBL estimada (Richardson 0,25) · perfil AROME 2,5 km'
+      : `Altura PBL · ${estado.fuentesVariables.boundary_layer_height || modelo.corto}`,
+    color: COLORES.pbl, tipo: 'line', unidad: 'm',
     mensaje: estado.modelo === CONFIG.modeloAromeHd
-      ? 'PBL de AROME HD no disponible en la distribución pública. No se usa un modelo distinto.'
+      ? 'No se puede estimar PBL con suficiente fiabilidad desde el perfil AROME 2,5 km (Richardson 0,25). No se emplea PBL de GFS ni se inventan valores.'
       : 'No se ha podido obtener altura de la PBL del modelo principal ni del apoyo GFS.'
   });
 }
@@ -1528,7 +1531,7 @@ function actualizarGraficoCin(h, etiquetas, modelo) {
 
   if (fuenteTexto) {
     fuenteTexto.textContent = estado.modelo === CONFIG.modeloAromeHd
-      ? 'AROME HD 1,3 km · CIN no calculable: el perfil termodinámico completo HD no está disponible en esta fuente.'
+      ? 'CIN derivado exclusivamente del perfil termodinámico AROME 2,5 km (apoyo al modo HD). El CAPE sigue siendo nativo de AROME HD 1,3 km. Signo negativo: cuanto más negativo, mayor inhibición.'
       : 'AROME France 2,5 km · CIN calculado desde el mismo perfil termodinámico que CAPE. Se representa con signo negativo: 0 J/kg = sin inhibición; cuanto más negativo, mayor inhibición. El eje temporal se limita a las horas con datos AROME disponibles.';
   }
 
@@ -1539,7 +1542,7 @@ function actualizarGraficoCin(h, etiquetas, modelo) {
     }
     canvas.hidden = true;
     aviso.textContent = estado.modelo === CONFIG.modeloAromeHd
-      ? 'Sin CIN AROME HD: no se distribuye el perfil vertical necesario. No se usa AROME 2,5 km.'
+      ? 'Sin CIN de AROME 2,5 km: no se ha recibido un perfil complementario válido. CAPE HD se mantiene.'
       : 'AROME no ha devuelto un perfil válido para calcular CIN en este punto/hora.';
     aviso.hidden = false;
     return;
@@ -1611,7 +1614,7 @@ function actualizarGraficoLi(h, etiquetas, modelo) {
     if (estado.graficos.li) { estado.graficos.li.destroy(); delete estado.graficos.li; }
     canvas.hidden = true;
     aviso.textContent = estado.modelo === CONFIG.modeloAromeHd
-      ? 'Sin Lifted Index AROME HD: falta el perfil isobárico necesario. No se usa AROME 2,5 km.'
+      ? 'Sin LI AROME 2,5 km: no se ha recibido un perfil vertical válido. CAPE HD permanece disponible.'
       : 'AROME no ha devuelto un perfil válido para calcular Lifted Index en este punto/hora.';
     aviso.hidden = false;
     return;
