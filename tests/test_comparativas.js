@@ -177,7 +177,7 @@ const C = context.window.MetVlcComparador;
     'AROME: HR 2 m visible por defecto');
   assert(!grafos.termico.config.data.datasets.some(ds=>ds.borderDash.length),'AROME sin rayas ECMWF');
 
-  // AROME HD: únicamente datos HD publicados, sin curvas 2,5 km ni GFS.
+  // AROME HD: T2m/HR/viento/lluvia HD, alturas explícitas de 2,5 km.
   estado.modelo='meteofrance_arome_france_hd';
   const hd = {hourly:{
     time:tiempos,temperature_2m:[32,30],temperature_850hPa:[88,88],
@@ -185,20 +185,26 @@ const C = context.window.MetVlcComparador;
     wind_speed_10m:[24,36],wind_gusts_10m:[54,65],
     wind_direction_10m:[170,180]
   }};
-  estado.comparacion = C.prepararArome(hd, null);
+  estado.comparacion = C.prepararArome(hd, perfil);
   C.renderizar(hd);
-  assert.equal(grafos.termico.config.data.datasets.length,1, 'Solo T2m HD, sin T850/500 de 2,5');
+  assert.equal(grafos.termico.config.data.datasets.length,3, 'T2m HD y T850/T500 2,5');
   assert.equal(grafos.termico.config.data.datasets[0].label,'2 m · AROME HD 1,3 km');
   assert.equal(grafos.termico.config.data.datasets[0].data[0],32);
+  assert.equal(grafos.termico.config.data.datasets[1].label,'850 hPa · AROME 2,5 km');
+  assert.equal(grafos.termico.config.data.datasets[1].data[0],-1);
+  assert.equal(grafos.termico.config.data.datasets[2].label,'500 hPa · AROME 2,5 km');
   assert.equal(grafos.termico.config.data.datasets.filter(ds=>!ds.hidden).length,1);
-  assert.equal(grafos.humedad.config.data.datasets.length,1, 'Solo HR2m HD');
+  assert(!grafos.termico.config.data.datasets[0].hidden, 'T2m HD por defecto');
+  assert(grafos.termico.config.data.datasets[1].hidden, 'T850 activable en leyenda');
+  assert.equal(grafos.humedad.config.data.datasets.length,2, 'HR2m HD y HR700 2,5');
   assert.equal(grafos.humedad.config.data.datasets[0].label,'Superficie (2 m) · AROME HD 1,3 km');
+  assert.equal(grafos.humedad.config.data.datasets[1].label,'700 hPa · AROME 2,5 km');
   assert.equal(grafos.precipitacion.config.data.datasets[0].label,'Precipitación · AROME HD 1,3 km');
   assert.equal(grafos.precipitacion.config.data.datasets[0].data[0],0.9);
-  assert(elementos.estadoComparacion.textContent.includes('sin datos HD publicados'));
-  assert(elementos.notaMasa850.textContent.includes('AROME HD 1,3 km: sin datos'));
-  assert(elementos.notaHumedad700.textContent.includes('AROME HD 1,3 km: sin datos'));
-  assert(!grafos.termico.config.data.datasets.some(ds=>ds.label.includes('2,5 km')));
+  assert(elementos.estadoComparacion.textContent.includes('Modo híbrido declarado'));
+  assert(elementos.estadoComparacion.textContent.includes('PBL estimada'));
+  assert(elementos.notaMasa850.textContent.includes('AROME 2,5 km máx.'));
+  assert(elementos.notaHumedad700.textContent.includes('AROME 2,5 km'));
   assert(elementos.notaDireccionModelo.textContent.includes('AROME HD'));
   estado.modelo='meteofrance_seamless';
 
